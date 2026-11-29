@@ -73,6 +73,52 @@ class FreezeFixesTest {
         assertFalse(lines.any { "group=" in it }, "only frames, waits and the state line")
     }
 
+    /**
+     * 2026-11-29, an AYN Thor on rc41: main and the emulation thread both waited inside ART for a thread suspension,
+     * and the report kept only those two, so what held the suspension up was not in it. A running thread, or one
+     * holding the mutator lock exclusively, goes in now; the dump thread and idle threads do not.
+     */
+    @Test
+    fun aFreezeReportKeepsTheThreadHoldingTheOthersUp() {
+        val trace = """
+            DALVIK THREADS (5):
+            "main" prio=5 tid=1 Native
+              | state=S schedstat=( 1 1 1 ) utm=1 stm=1 core=0 HZ=100
+              native: #02 pc 0000000000462858  /apex/com.android.art/lib64/libart.so (art::JNI<false>::FindClass+476)
+              at android.os.MessageQueue.nativePollOnce(Native method)
+
+            "Signal Catcher" daemon prio=10 tid=6 Runnable
+              native: #00 pc 000000000055fdcc  /apex/com.android.art/lib64/libart.so (art::DumpNativeStack+152)
+
+            "GLThread 422" prio=10 tid=32 Native
+              | state=S schedstat=( 1 1 1 ) utm=1 stm=1 core=4 HZ=100
+              at com.swordfish.libretrodroid.LibretroDroid.step(Native method)
+
+            "DefaultDispatcher-worker-3" daemon prio=5 tid=40 Runnable
+              | state=R schedstat=( 1 1 1 ) utm=1 stm=1 core=2 HZ=100
+              | held mutexes= "mutator lock"(shared held)
+              at com.ironmonone.tracker.GbaTracker.read(GbaTracker.kt:2600)
+
+            "HeapTaskDaemon" daemon prio=5 tid=12 Native
+              | state=S schedstat=( 1 1 1 ) utm=1 stm=1 core=1 HZ=100
+              | held mutexes= "mutator lock"(exclusive held)
+              at dalvik.system.VMRuntime.runHeapTasks(Native method)
+
+            "Binder:1_2" prio=5 tid=9 Native
+              | state=S schedstat=( 1 1 1 ) utm=1 stm=1 core=1 HZ=100
+              native: #00 pc 0000000000085d8c  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+12)
+        """.trimIndent()
+        val lines = CrashLog.anrThreads(trace)
+        assertEquals("\"main\" prio=5 tid=1 Native", lines.first())
+        assertTrue(lines.any { it.startsWith("\"GLThread 422\"") })
+        assertTrue(lines.any { it.startsWith("\"DefaultDispatcher-worker-3\"") }, "the running thread")
+        assertTrue(lines.any { "GbaTracker.read" in it })
+        assertTrue(lines.any { it.startsWith("\"HeapTaskDaemon\"") }, "the thread holding the mutator lock")
+        assertTrue(lines.any { "exclusive held" in it })
+        assertFalse(lines.any { "Signal Catcher" in it }, "not the dump thread")
+        assertFalse(lines.any { "Binder:1_2" in it }, "not an idle thread")
+    }
+
     @Test
     fun aTraceWithoutAMainThreadGivesNothing() {
         assertEquals(emptyList(), CrashLog.anrThreads("not a trace at all"))

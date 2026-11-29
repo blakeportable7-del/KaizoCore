@@ -4233,9 +4233,10 @@ class GbaTracker(
         if (map.battleOutcome != 0L && map.trainerOpponent != 0L) {
             val outcome = memory.read(map.battleOutcome, 1)
             val opp = memory.read(map.trainerOpponent, 2)
-            if (outcome.isNotEmpty() && outcome.u8(0) == 1 && opp.size == 2 &&
-                opp.u16(0) in map.finalTrainers
-            ) return GameOver.WON
+            // Only a final battle the tracker saw running counts: both bytes are stale between battles, and read
+            // "won, against the Champion" through his whole speech after the Elite Four (GbaWin, 2026-11-29).
+            val w = win?.takeIf { winFor == map.finalTrainers } ?: GbaWin(map.finalTrainers).also { win = it; winFor = map.finalTrainers }
+            if (w.read(inBattle, if (outcome.isNotEmpty()) outcome.u8(0) else -1, if (opp.size == 2) opp.u16(0) else -1)) return GameOver.WON
         }
         // Battle.lua:190 asks GameOverScreen.checkForGameOver only once a battle's data is
         // ready, so a Pokemon fainting to poison on the overworld does not end the run.
@@ -4422,6 +4423,9 @@ class GbaTracker(
      */
     /** Program.ActiveRepel.duration: grows to the repel that was used, back to 100 when it ends. */
     private var repelDuration = RepelRules.DEFAULT_DURATION
+    /** The win check and the final trainers it was made for (readGameOver). */
+    private var win: GbaWin? = null
+    private var winFor: Set<Int>? = null
 
     /**
      * Program.updateRepelSteps: the save variable holding the steps the active

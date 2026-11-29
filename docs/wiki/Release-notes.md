@@ -2,6 +2,16 @@
 
 Newest first. Each build's GitHub release has the same list, with the APK and its checksum.
 
+## 1.0.0-rc42
+
+**Fixes**
+
+- **"You won" now waits for the Champion to be beaten.** In FireRed, LeafGreen, Emerald, Ruby, Sapphire and Heart &
+  Soul, the run could be called won while the Champion was still talking, before his battle began. The win now
+  comes only when his battle ends with you winning.
+- **Freeze reports say more.** A report sent after the app stopped responding now includes what else in the app was
+  running at the time, so the cause can be found.
+
 ## 1.0.0-rc41
 
 **Nat. Dex 1.2.2**

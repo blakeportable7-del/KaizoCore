@@ -308,23 +308,41 @@ object CrashLog {
         // "DALVIK THREADS (n):" line directly, with no blank line between, so blocks are found by their first
         // line, not by splitting on blank lines.
         val lines = trace.lines()
-        fun block(first: Int) {
+        fun block(first: Int, max: Int = ANR_LINES) {
             out.add(lines[first].trim())
             var taken = 0
             var i = first + 1
-            while (i < lines.size && lines[i].isNotBlank() && taken < ANR_LINES) {
+            while (i < lines.size && lines[i].isNotBlank() && taken < max) {
                 val l = lines[i].trim()
-                if (l.startsWith("at ") || l.startsWith("- ") || l.startsWith("native:") || l.startsWith("| state=")) {
+                if (l.startsWith("at ") || l.startsWith("- ") || l.startsWith("native:") || l.startsWith("| state=") ||
+                    l.startsWith("| held mutexes=")) {
                     out.add("  $l")
                     taken++
                 }
                 i++
             }
         }
-        lines.indexOfFirst { it.trimStart().startsWith("\"main\" ") }.takeIf { it >= 0 }?.let(::block)
-        lines.indices.filter { lines[it].trimStart().startsWith("\"GLThread") }.take(2).forEach(::block)
+        val main = lines.indexOfFirst { it.trimStart().startsWith("\"main\" ") }
+        main.takeIf { it >= 0 }?.let { block(it) }
+        val gl = lines.indices.filter { lines[it].trimStart().startsWith("\"GLThread") }.take(2)
+        gl.forEach { block(it) }
+        // 2026-11-29, an AYN Thor on rc41: main and the emulation thread were both parked inside ART, waiting for a
+        // thread suspension that some third thread held up, and the report kept only those two. The thread that holds
+        // things up is running (Runnable) or holds the mutator lock exclusively, so those go in too, the dump thread aside.
+        if (main >= 0) {
+            val shown = (gl + main).toSet()
+            val starts = lines.indices.filter { lines[it].trimStart().startsWith("\"") }
+            starts.filter { it !in shown && !lines[it].contains("\"Signal Catcher\"") }.filter { s ->
+                val end = starts.firstOrNull { it > s } ?: lines.size
+                val body = lines.subList(s + 1, end)
+                lines[s].trimEnd().endsWith(" Runnable") || body.any { "held mutexes=" in it && "exclusive held" in it }
+            }.take(ANR_EXTRA_THREADS).forEach { block(it, ANR_EXTRA_LINES) }
+        }
         return out
     }
+
+    private const val ANR_EXTRA_THREADS = 3
+    private const val ANR_EXTRA_LINES = 20
 
     private const val ANR_LINES = 30
 

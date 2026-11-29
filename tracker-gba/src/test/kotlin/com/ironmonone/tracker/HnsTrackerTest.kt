@@ -535,6 +535,7 @@ class HnsTrackerTest {
             val (mem, t) = game() ?: return
             mem.write(HnsLayout.gPlayerParty, pikachu); mem.w8(HnsLayout.gPlayerPartyCount, 1)
             battle(mem, enemySpecies = 25, trainer = id)
+            t.read(); t.read()                                     // the battle is seen running (GbaWin, 2026-11-29)
             mem.w8(HnsLayout.gBattleOutcome, 1)
             t.read()
             assertEquals(if (won) GameOver.WON else null, t.read().gameOver, "trainer $id")

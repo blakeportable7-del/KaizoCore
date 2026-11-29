@@ -262,19 +262,53 @@ class Gen3BattleReadsTest {
             mem.put16(m.party + 200L + 0x56, 0)
             assertEquals(GameOver.LOST, t.read().gameOver, "${m.name}: the whole party is down")
 
-            // The Champion beaten: gBattleOutcome 1 against a final trainer; anyone else, or a loss to them, is not a win.
+            // The Champion beaten: gBattleOutcome 1 against a final trainer, at the end of a battle the tracker saw;
+            // anyone else, or a loss to them, is not a win.
             for (champ in champions) {
                 val w = Mem()
                 party(w, m, encodeMon(24, 258, 60, 90, 90))
-                w.put8(m.battleOutcome, 1); w.put16(m.trainerOpponent, champ)
-                assertEquals(GameOver.WON, GbaTracker(w.reader(), m).read().gameOver, "${m.name}: $champ")
-                w.put8(m.battleOutcome, 2)
-                assertNull(GbaTracker(w.reader(), m).read().gameOver, "${m.name}: lost to $champ")
+                val wt = GbaTracker(w.reader(), m)
+                w.put16(m.trainerOpponent, champ)
+                battle(w, m, flags = 0x8, own = 258, foe = 263)
+                assertNull(settle(wt).gameOver, "${m.name}: the battle with $champ is on")
+                endBattle(w, m, 1)
+                assertEquals(GameOver.WON, settle(wt).gameOver, "${m.name}: $champ")
+                val l = Mem()
+                party(l, m, encodeMon(24, 258, 60, 90, 90))
+                val lt = GbaTracker(l.reader(), m)
+                l.put16(m.trainerOpponent, champ)
+                battle(l, m, flags = 0x8, own = 258, foe = 263)
+                settle(lt)
+                endBattle(l, m, 2)
+                assertNull(settle(lt).gameOver, "${m.name}: lost to $champ")
             }
             val other = Mem()
             party(other, m, encodeMon(24, 258, 60, 90, 90))
-            other.put8(m.battleOutcome, 1); other.put16(m.trainerOpponent, champions.max() + 1)
-            assertNull(GbaTracker(other.reader(), m).read().gameOver, "${m.name}: not the Champion")
+            val ot = GbaTracker(other.reader(), m)
+            other.put16(m.trainerOpponent, champions.max() + 1)
+            battle(other, m, flags = 0x8, own = 258, foe = 263)
+            settle(ot)
+            endBattle(other, m, 1)
+            assertNull(settle(ot).gameOver, "${m.name}: not the Champion")
+
+            // 2026-11-29: the last of the Elite Four beaten leaves gBattleOutcome at 1, and the Champion's script sets
+            // the opponent before his speech, before his battle. That is not a win, and nor is the speech; only the
+            // Champion's own battle, seen running and then won, is.
+            val e = Mem()
+            party(e, m, encodeMon(24, 258, 60, 90, 90))
+            val et = GbaTracker(e.reader(), m)
+            e.put16(m.trainerOpponent, champions.min() - 1)
+            battle(e, m, flags = 0x8, own = 258, foe = 263)
+            settle(et)
+            endBattle(e, m, 1)
+            assertNull(settle(et).gameOver, "${m.name}: the Elite Four beaten")
+            e.put8(m.battlersCount, 0)                       // back on the overworld
+            e.put16(m.trainerOpponent, champions.first())    // the Champion talks; the outcome still reads 1
+            repeat(5) { assertNull(et.read().gameOver, "${m.name}: the Champion's speech is not the win") }
+            battle(e, m, flags = 0x8, own = 258, foe = 263)  // his battle clears the outcome
+            assertNull(settle(et).gameOver, "${m.name}: the Champion battle is on")
+            endBattle(e, m, 1)
+            assertEquals(GameOver.WON, settle(et).gameOver, "${m.name}: the Champion beaten")
         }
     }
 

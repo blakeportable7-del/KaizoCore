@@ -2,6 +2,16 @@
 
 Short and plain, one list per release. Newest first.
 
+## rc42 (29 November 2026)
+
+**Fixes**
+
+- **"You won" now waits for the Champion to be beaten.** In FireRed, LeafGreen, Emerald, Ruby, Sapphire and Heart &
+  Soul, the run could be called won while the Champion was still talking, before his battle began. The win now
+  comes only when his battle ends with you winning.
+- **Freeze reports say more.** A report sent after the app stopped responding now includes what else in the app was
+  running at the time, so the cause can be found.
+
 ## rc41 (20 November 2026)
 
 **Nat. Dex 1.2.2**
