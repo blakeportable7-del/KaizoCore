@@ -67,6 +67,10 @@ class KaizoCorePcPinTest {
 
     @Test
     fun `the jar carries the comfort patch and the presets, and no game or team patch`() {
+        // The comfort patch comes from desktop/assets, which is left out of the public repo, so the jar a public checkout
+        // builds has none. Under the release gate it is required.
+        if (!File(TestFiles.repo, "desktop/assets/${PcHns.COMFORT_PATCH}").isFile && System.getenv("IRONMON_REQUIRE_DUMPS") != "1")
+            return println("KaizoCorePcPinTest skipped: no desktop/assets/${PcHns.COMFORT_PATCH} in this checkout")
         assertTrue(PcHns.resource(PcHns.COMFORT_PATCH).size > 1000)
         assertTrue(PcHns.settingsFile(PcHns.DEFAULT_PRESET).isFile)
         val res = File(PcHns::class.java.getResource("/assets/hns/layout-kaizo.json")!!.toURI()).parentFile.parentFile

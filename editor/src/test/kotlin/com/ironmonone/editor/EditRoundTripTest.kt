@@ -22,9 +22,9 @@ import kotlin.test.assertTrue
  */
 class EditRoundTripTest {
 
-    private val preset = File(
-        "C:/Users/bepor/IronMonOne/app/src/main/assets/presets/FRLG Kaizo.rnqs"
-    )
+    // The bundled preset where it lies in this checkout (tests run from the module folder), so the test runs on any
+    // machine and not only the one that wrote it.
+    private val preset = File("../app/src/main/assets/presets/FRLG Kaizo.rnqs")
 
     private fun load(f: File): Settings =
         FileInputStream(f).use { Settings.read(it) }

@@ -132,6 +132,9 @@ class HnsTrackerTest {
         try {
             for ((pc, path) in listOf(false to "../app/src/main/assets/hns/layout-kaizo.json", true to "../desktop/assets/hns/layout-kaizo.json")) {
                 HnsLayout.pcBuild = pc
+                // desktop/assets (the PC's build) is left out of the public repo, so without it only the app's export is
+                // checked. Under the release gate it is required.
+                if (!File(path).isFile && !Dumps.required) { println("HnsTrackerTest: $path skipped, not in this checkout"); continue }
                 val json = File(path).readText()
                 assertEquals("%08X".format(HnsLayout.BUILD_CRC), Regex("\"buildCrc\":\\s*\"(\\w+)\"").find(json)!!.groupValues[1])
                 val syms = Regex("\"(\\w+)\":\\s*\\{\"addr\":\\s*\"0x([0-9A-F]{8})\",\\s*\"size\"").findAll(json.substringAfter("\"symbols\"").substringBefore("\"labels\""))
