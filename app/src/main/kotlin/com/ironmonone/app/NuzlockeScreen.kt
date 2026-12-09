@@ -119,6 +119,8 @@ fun NuzlockeScreen(
     var showRules by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<StartConfirm?>(null) }
     var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    // Nuzlocke fair's random starters (2026-12-07): off, the game's own starters, unless the player turns it on.
+    var randomStarters by rememberSaveable { mutableStateOf(false) }
     // True once this screen has started a randomize, so its outcome is shown here and no other job's is.
     var waiting by remember { mutableStateOf(false) }
     var openId by remember { mutableStateOf<String?>(null) }
@@ -182,7 +184,7 @@ fun NuzlockeScreen(
         val leg = nextLeg
         if (randomized) {
             val prepared = pickedPrepared ?: return
-            val settingsFile = if (fairPicked) NuzlockeFair.file(store, prepared.first).getOrElse {
+            val settingsFile = if (fairPicked) NuzlockeFair.file(store, prepared.first, randomStarters).getOrElse {
                 say("Could not make the Nuzlocke fair settings for this game. Pick an IronMON mode instead, or try again.", true); return
             } else (mode ?: return).preset
             if (RunJob.busy) { say("The randomizer is busy. Try again in a moment.", true); return }
@@ -385,6 +387,8 @@ fun NuzlockeScreen(
                 Spacer(Modifier.height(4.dp))
                 Text(if (fairPicked) NuzlockeFair.LINE else NuzlockeFair.IRONMON_LINE,
                     style = MaterialTheme.typography.bodySmall, color = Shell.hintOnNight)
+                // Only Nuzlocke fair asks: an IronMON mode's file decides its own starters.
+                if (fairPicked) ShellSwitchRow(NuzlockeFair.STARTERS_TITLE, randomStarters, NuzlockeFair.STARTERS_DETAIL) { randomStarters = it }
                 // Heart & Soul: which Pokemon it is randomized from (HnsPool), as on the Kaizo IronMON screen.
                 if (pickedPrepared.first.isHns) HnsPoolRow()
             }
