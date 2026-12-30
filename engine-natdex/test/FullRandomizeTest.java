@@ -27,20 +27,26 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class FullRandomizeTest {
 
-    private static final String ROM =
-        "C:\\PokemonIronmon\\EmeraldNatDex\\ROMs\\Clean" +
-        "\\Pokemon - Emerald Version (USA, Europe) (patched).gba";
-
     private static final String RNQS =
-        "C:\\PokemonIronmon\\EmeraldNatDex\\Tracker\\Ironmon-Tracker\\extensions\\natdex" +
-        "\\rnqs_files\\RSE NatDex v1.2 Kaizo.rnqs";
+        "../app/src/main/assets/presets/RSE NatDex v1.2 Kaizo.rnqs";
+
+    private static File rom(String name) {
+        String dir = System.getenv("IRONMON_ROMS");
+        File f = (dir != null && !dir.trim().isEmpty()) ? new File(dir, name) : null;
+        if ((f == null || !f.isFile()) && "1".equals(System.getenv("IRONMON_REQUIRE_DUMPS"))) {
+            fail("IRONMON_REQUIRE_DUMPS: " + name + " is not in IRONMON_ROMS (" + dir + ")");
+        }
+        return f != null && f.isFile() ? f : null;
+    }
 
     @Test
     void randomizesBlakesRealRomDeterministically() throws Exception {
-        Assumptions.assumeTrue(new File(ROM).exists(), "prepared NatDex Emerald not present");
-        Assumptions.assumeTrue(new File(RNQS).exists(), "NatDex Kaizo rnqs not present");
+        File romFile = rom("emerald-natdex-121.gba");
+        Assumptions.assumeTrue(romFile != null, "prepared NatDex Emerald not present");
+        String rom = romFile.getAbsolutePath();
+        assertTrue(new File(RNQS).exists(), "NatDex Kaizo rnqs missing: " + RNQS);
 
-        long sourceCrc = crc(new File(ROM));
+        long sourceCrc = crc(romFile);
         assertEquals(0xebfdce4bL, sourceCrc, "source must be the verified NatDex 1.2.1 ROM");
 
         File outA = Files.createTempFile("imone_a", ".gba").toFile();
@@ -49,10 +55,10 @@ public class FullRandomizeTest {
         outA.deleteOnExit(); outB.deleteOnExit(); outC.deleteOnExit();
 
         long t0 = System.currentTimeMillis();
-        runOnce(RNQS, ROM, outA, 12345L);
+        runOnce(RNQS, rom, outA, 12345L);
         long elapsed = System.currentTimeMillis() - t0;
-        runOnce(RNQS, ROM, outB, 12345L);
-        runOnce(RNQS, ROM, outC, 99999L);
+        runOnce(RNQS, rom, outB, 12345L);
+        runOnce(RNQS, rom, outC, 99999L);
 
         long a = crc(outA), b = crc(outB), c = crc(outC);
         System.out.printf("seed 12345 -> %08x (twice: %08x), seed 99999 -> %08x, first run %d ms%n",

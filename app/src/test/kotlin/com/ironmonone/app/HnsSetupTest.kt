@@ -338,11 +338,12 @@ class HnsSetupTest {
 
     // ------------------------------------------------------------------ the real files, when they are on this PC
 
-    /** [name] in IRONMON_ROMS (or IRONMON_HNS for the .ups), else in this checkout's or the main checkout's .vendor. */
+    /** [name] in IRONMON_ROMS (or IRONMON_HNS / sibling hns folder for the .ups), else in this checkout's or the main checkout's .vendor. */
     private fun vendor(sub: String, name: String): File? {
-        val env = if (sub == "hns") System.getenv("IRONMON_HNS") else System.getenv("IRONMON_ROMS")
+        val env = (if (sub == "hns") System.getenv("IRONMON_HNS") else System.getenv("IRONMON_ROMS"))?.takeIf { it.isNotBlank() }
         val candidates = ArrayList<File>()
         env?.let { candidates += File(it, name) }
+        if (sub == "hns") System.getenv("IRONMON_ROMS")?.takeIf { it.isNotBlank() }?.let { File(it).absoluteFile.parentFile }?.let { candidates += File(it, "hns/$name") }
         var d: File? = File("").absoluteFile
         while (d != null) {
             candidates += File(d, ".vendor/$sub/$name")
@@ -351,7 +352,10 @@ class HnsSetupTest {
             d = d.parentFile
         }
         val f = candidates.firstOrNull { it.isFile }
-        if (f == null && Dumps.required) throw AssertionError("IRONMON_REQUIRE_DUMPS: $name is not in .vendor/$sub, and the release gate needs it")
+        if (f == null && Dumps.required) {
+            val envHint = if (sub == "hns") "IRONMON_HNS / sibling hns of IRONMON_ROMS" else "IRONMON_ROMS"
+            throw AssertionError("IRONMON_REQUIRE_DUMPS: $name is not in $envHint or .vendor/$sub, and the release gate needs it")
+        }
         return f
     }
 

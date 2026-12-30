@@ -147,8 +147,7 @@ class RandomizersTest {
 
     @Test
     fun `a Turkish or Arabic phone makes the same game and the same log for a seed as any other`() {
-        val roms = File(System.getenv("IRONMON_ROMS") ?: "C:/Users/bepor/IronMonOne/.vendor/roms")
-        val src = Dumps.file(roms, "emerald-u.gba") ?: return println("SKIP: no emerald-u.gba")
+        val src = Dumps.rom("emerald-u.gba") ?: return println("SKIP: no emerald-u.gba")
         val presets = listOf("src/main/assets/presets", "app/src/main/assets/presets").map(::File).first { it.isDirectory }
         // Kaizo with the lower-case names tweak, which runs every Pokemon's name through RomFunctions.camelCase.
         val tweaked = File(dir, "RSE Kaizo lower.rnqs")
@@ -210,8 +209,7 @@ class RandomizersTest {
     @Test
     fun `a Limit Pokemon the engine turns off for a changed Gen 3 game is said in the log`() {
         // rc32 audit P3 #90: the 60% levels' pre-pass output is not the clean dump, so the engine dropped the limit unsaid.
-        val roms = File(System.getenv("IRONMON_ROMS") ?: "C:/Users/bepor/IronMonOne/.vendor/roms")
-        val src = Dumps.file(roms, "emerald-u.gba") ?: return println("SKIP: no emerald-u.gba")
+        val src = Dumps.rom("emerald-u.gba") ?: return println("SKIP: no emerald-u.gba")
         val presets = listOf("src/main/assets/presets", "app/src/main/assets/presets").map(::File).first { it.isDirectory }
         val limited = File(dir, "RSE Kaizo limited.rnqs")
         val s = java.io.FileInputStream(File(presets, "RSE Kaizo.rnqs")).use { com.dabomstew.pkrandomzx.Settings.read(it) }

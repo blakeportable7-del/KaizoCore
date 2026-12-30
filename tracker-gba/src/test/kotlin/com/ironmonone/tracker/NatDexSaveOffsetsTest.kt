@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -30,7 +29,7 @@ class NatDexSaveOffsetsTest {
     }
 
     private fun rom(name: String): ByteArray? =
-        File("C:/Users/bepor/IronMonOne/.vendor/roms/$name").takeIf { it.exists() }?.readBytes()
+        Dumps.rom(name)?.readBytes()
             ?: run { println("SKIP: $name missing"); null }
 
     @Test

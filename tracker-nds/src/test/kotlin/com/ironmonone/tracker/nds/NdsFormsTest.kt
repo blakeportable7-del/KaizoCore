@@ -17,9 +17,7 @@ import kotlin.test.assertNull
  */
 class NdsFormsTest {
 
-    private val roms: File = System.getenv("IRONMON_ROMS")?.let(::File)?.takeIf { it.isDirectory } ?: File("C:/Users/bepor/IronMonOne/.vendor/roms")
-
-    private fun rom(name: String): File? = Dumps.file(roms, name).also { if (it == null) println("SKIP: $name is not on this machine") }
+    private fun rom(name: String): File? = Dumps.rom(name).also { if (it == null) println("SKIP: $name is not on this machine") }
 
     private fun table(name: String, gen: Int): NdsForms.Table? = rom(name)?.let { assertNotNull(NdsForms.read(it, gen), "$name's personal data reads") }
 

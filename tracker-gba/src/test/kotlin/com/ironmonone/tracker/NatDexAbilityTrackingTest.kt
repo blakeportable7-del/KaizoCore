@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -11,8 +10,6 @@ import kotlin.test.assertNotNull
  * FireRed Nat. Dex 1.2.1 ROM, with the battle staged in RAM.
  */
 class NatDexAbilityTrackingTest {
-    private val romFile = File("C:/Users/bepor/IronMonOne/.vendor/roms/firered-natdex-121.gba")
-
     private class Mem(val rom: ByteArray) {
         val ram = HashMap<Long, Byte>()
         fun put8(a: Long, v: Int) { ram[a] = v.toByte() }
@@ -41,7 +38,7 @@ class NatDexAbilityTrackingTest {
 
     @Test
     fun `an ability script on screen reveals the enemy's ability`() {
-        if (!romFile.exists()) { println("SKIP: Nat. Dex FireRed ROM missing"); return }
+        val romFile = Dumps.rom("firered-natdex-121.gba") ?: run { println("SKIP: Nat. Dex FireRed ROM missing"); return }
         val rom = romFile.readBytes()
         val mem = Mem(rom)
         val t = GbaTracker(mem.reader(), GameMap.resolve(mem.reader()))

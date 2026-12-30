@@ -68,6 +68,40 @@ class NuzlockeFairTest {
     }
 
     @Test
+    fun `random starters is the same game with the starters random, in a file of its own`() {
+        for (kind in listOf(RomKind.EMERALD_U, RomKind.FIRERED_U_V11, RomKind.FIRERED_NATDEX_121, RomKind.CRYSTAL_U, RomKind.RED_U, RomKind.PLATINUM_U, RomKind.BLACK_U)) {
+            val store = newStore()
+            val plain = NuzlockeFair.file(store, kind).getOrThrow()
+            val random = NuzlockeFair.file(store, kind, randomStarters = true).getOrThrow()
+            assertTrue(plain != random, "${kind.id}: two files")
+            // Build your own's Random starters, as GameBuildTest holds it.
+            assertEquals("COMPLETELY_RANDOM", field(kind, random, "startersMod"), kind.id)
+            assertEquals("UNCHANGED", field(kind, plain, "startersMod"), "${kind.id}: off is still the game's own")
+            // Everything else is Nuzlocke fair's.
+            for (same in listOf("wildPokemonMod", "wildPokemonRestrictionMod", "trainersMod", "trainersUsePokemonOfSimilarStrength",
+                "wildLevelsModified", "trainersLevelModified", "evolutionsMod", "typesMod", "movesetsMod", "fieldItemsMod"))
+                assertEquals(field(kind, plain, same), field(kind, random, same), "${kind.id}: $same")
+        }
+        val store = newStore()
+        val a = NuzlockeFair.file(store, RomKind.FIRERED_U_V11, randomStarters = true).getOrThrow()
+        assertEquals(a, NuzlockeFair.file(store, RomKind.FIRERED_U_V11, randomStarters = true).getOrThrow(), "asked twice, one file")
+        assertEquals("FRLG (Nuzlocke fair, random starters).rnqs", a.name)
+        assertNull(RnqsInfo.of(a).ruleset, "no IronMON mode behind it")
+        assertFalse(RulesetCatalog.forRom(RomKind.FIRERED_U_V11, store.listSettings()).any { m -> m.preset == a || a in m.alternatives },
+            "the Kaizo IronMON screen never shows it as a mode")
+    }
+
+    @Test
+    fun `the Nuzlocke screen offers random starters off, only with Nuzlocke fair, and starts from what it says`() {
+        val screen = File("src/main/kotlin/com/ironmonone/app/NuzlockeScreen.kt").readText()
+        assertTrue("var randomStarters by rememberSaveable { mutableStateOf(false) }" in screen, "off unless the player turns it on")
+        assertTrue("if (fairPicked) ShellSwitchRow(NuzlockeFair.STARTERS_TITLE, randomStarters" in screen, "shown with Nuzlocke fair only")
+        assertTrue("NuzlockeFair.file(store, prepared.first, randomStarters)" in screen, "the run is made from the switch's file")
+        for (s in listOf(NuzlockeFair.STARTERS_TITLE, NuzlockeFair.STARTERS_DETAIL))
+            assertFalse('—' in s || '–' in s, s)
+    }
+
+    @Test
     fun `the Nuzlocke screen starts on it, and says what each choice does`() {
         val screen = File("src/main/kotlin/com/ironmonone/app/NuzlockeScreen.kt").readText()
         assertTrue("val fairPicked = modeKey == null || modeKey == NuzlockeFair.KEY" in screen, "picked until the player picks a mode")

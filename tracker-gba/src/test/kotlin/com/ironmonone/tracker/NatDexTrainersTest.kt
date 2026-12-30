@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -15,10 +14,10 @@ import kotlin.test.assertTrue
  * 0x08000494-0x080004B6): a 44-byte entry with 16-byte names.
  */
 class NatDexTrainersTest {
-    private val fr = File("C:/Users/bepor/IronMonOne/.vendor/roms/firered-natdex-121.gba")
-    private val em = File("C:/Users/bepor/IronMonOne/.vendor/roms/emerald-natdex-121.gba")
-    private val fr122 = File("C:/Users/bepor/IronMonOne/.vendor/roms/firered-natdex-122.gba")
-    private val em122 = File("C:/Users/bepor/IronMonOne/.vendor/roms/emerald-natdex-122.gba")
+    private val fr = "firered-natdex-121.gba"
+    private val em = "emerald-natdex-121.gba"
+    private val fr122 = "firered-natdex-122.gba"
+    private val em122 = "emerald-natdex-122.gba"
 
     private fun reader(bytes: ByteArray) = MemoryReader { a, n ->
         val off = (a - 0x08000000L).toInt()
@@ -33,8 +32,8 @@ class NatDexTrainersTest {
     @Test
     fun `FireRed Nat Dex 1_2_1 reads its trainers through its own slots and layout`() {
         // 1.2.2's tables, read through the same slots, are where its randomizer's gen3_offsets.ini puts them.
-        for ((file, trainers, classes) in listOf(Triple(fr, 0x08211D68L, 0x082116B8L), Triple(fr122, 0x0820921CL, 0x08208B6CL))) {
-            if (!file.exists()) { println("SKIP: ${file.name} missing"); continue }
+        for ((name, trainers, classes) in listOf(Triple(fr, 0x08211D68L, 0x082116B8L), Triple(fr122, 0x0820921CL, 0x08208B6CL))) {
+            val file = Dumps.rom(name) ?: run { println("SKIP: $name missing"); null } ?: continue
             fireRedTrainers(tracker(file.readBytes()), trainers, classes)
         }
     }
@@ -61,8 +60,8 @@ class NatDexTrainersTest {
 
     @Test
     fun `Emerald Nat Dex 1_2_1 too`() {
-        for ((file, trainers, classes) in listOf(Triple(em, 0x083791C0L, 0x0837141CL), Triple(em122, 0x08377920L, 0x0836FB7CL))) {
-            if (!file.exists()) { println("SKIP: ${file.name} missing"); continue }
+        for ((name, trainers, classes) in listOf(Triple(em, 0x083791C0L, 0x0837141CL), Triple(em122, 0x08377920L, 0x0836FB7CL))) {
+            val file = Dumps.rom(name) ?: run { println("SKIP: $name missing"); null } ?: continue
             emeraldTrainers(tracker(file.readBytes()), trainers, classes)
         }
     }
@@ -81,8 +80,8 @@ class NatDexTrainersTest {
 
     @Test
     fun `1_1_3 and older keep the reference's _NatDex_113 addresses and the vanilla layout`() {
-        if (!fr.exists()) { println("SKIP: Nat. Dex FireRed ROM missing"); return }
-        val bytes = fr.readBytes()
+        val file = Dumps.rom(fr) ?: run { println("SKIP: Nat. Dex FireRed ROM missing"); return }
+        val bytes = file.readBytes()
         fun at(major: Int, minor: Int, patch: Int): GameMap {
             val b = bytes.copyOf()
             b[0x48C] = major.toByte(); b[0x48D] = minor.toByte(); b[0x48E] = patch.toByte()

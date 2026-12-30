@@ -19,7 +19,6 @@ import kotlin.test.assertTrue
  * the base game keeps them and every picture reads the same. A base dump that is not here skips its builds.
  */
 class GbaPatchedPicturesTest {
-    private val roms = System.getenv("IRONMON_ROMS")?.let(::File)?.takeIf { it.isDirectory } ?: File("C:/Users/bepor/IronMonOne/.vendor/roms")
 
     private fun reader(rom: ByteArray) = MemoryReader { address, length ->
         val o = address - 0x08000000L
@@ -39,7 +38,7 @@ class GbaPatchedPicturesTest {
         var built = 0
         for (kind in gba) {
             val base = RomKind.allV1.single { it.id == kind.baseId }
-            val baseFile = File(roms, "${base.id}.gba").takeIf { it.isFile } ?: run { println("${base.id}.gba not here; ${kind.id} skipped"); null } ?: continue
+            val baseFile = Dumps.rom("${base.id}.gba") ?: run { println("${base.id}.gba not here; ${kind.id} skipped"); null } ?: continue
             val opt = PrepOptions.forKind(base).first { it.out?.id == kind.id }
             val out = File.createTempFile(kind.id, ".gba")
             try {

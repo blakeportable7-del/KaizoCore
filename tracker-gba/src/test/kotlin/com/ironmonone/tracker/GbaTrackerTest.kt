@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -8,15 +7,6 @@ import kotlin.test.assertTrue
 class GbaTrackerTest {
 
     // ------------------------- real-ROM validation (the constants' proof) ---------
-
-    private val cleanRom = File(
-        "C:\\Users\\bepor\\IronMonOne\\.vendor\\clean-emerald" +
-            "\\Pokemon - Emerald Version (USA, Europe).gba"
-    )
-    private val natdexRom = File(
-        "C:\\PokemonIronmon\\EmeraldNatDex\\ROMs\\Clean" +
-            "\\Pokemon - Emerald Version (USA, Europe) (patched).gba"
-    )
 
     /** A MemoryReader over a ROM file: ROM-region reads map to file offsets. */
     private fun romReader(rom: ByteArray) = MemoryReader { address, length ->
@@ -28,7 +18,7 @@ class GbaTrackerTest {
 
     @Test
     fun `species and move name addresses are real, proven against the clean dump`() {
-        if (!cleanRom.exists()) { println("SKIP: clean dump missing"); return }
+        val cleanRom = Dumps.rom("emerald-u.gba") ?: run { println("SKIP: clean dump missing"); return }
         val t = GbaTracker(romReader(cleanRom.readBytes()))
 
         assertEquals("BULBASAUR", t.speciesName(1))
@@ -45,7 +35,7 @@ class GbaTrackerTest {
     /** Nat. Dex moves these tables; reading it with vanilla addresses must not LIE. */
     @Test
     fun `nat dex rom with vanilla addresses fails loudly or reads sanely, never garbage silently`() {
-        if (!natdexRom.exists()) { println("SKIP: natdex rom missing"); return }
+        val natdexRom = Dumps.rom("emerald-natdex-121.gba") ?: run { println("SKIP: natdex rom missing"); return }
         val t = GbaTracker(romReader(natdexRom.readBytes()))
         val name = t.speciesName(1)
         println("NatDex ROM + vanilla name address -> species 1 = '$name'")
@@ -56,7 +46,7 @@ class GbaTrackerTest {
 
     @Test
     fun `nat dex pointer table resolves against the real 121 rom`() {
-        if (!natdexRom.exists()) { println("SKIP: natdex rom missing"); return }
+        val natdexRom = Dumps.rom("emerald-natdex-121.gba") ?: run { println("SKIP: natdex rom missing"); return }
         val reader = romReader(natdexRom.readBytes())
         val map = GameMap.resolve(reader)
         assertEquals("Nat. Dex", map.name)
@@ -76,7 +66,7 @@ class GbaTrackerTest {
 
     @Test
     fun `clean vanilla rom resolves to the vanilla map`() {
-        if (!cleanRom.exists()) { println("SKIP: clean dump missing"); return }
+        val cleanRom = Dumps.rom("emerald-u.gba") ?: run { println("SKIP: clean dump missing"); return }
         assertEquals("Emerald (U)", GameMap.resolve(romReader(cleanRom.readBytes())).name)
     }
 

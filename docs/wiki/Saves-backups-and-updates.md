@@ -31,7 +31,7 @@ restarts the app, as **Restore** does.
 
 ## Updates
 
-With **Check for a new build once a day** on (it is, by default), the app asks willowcreek.group once a day for one
+With **Check for a new build once a day** on (it is, by default), the app asks GitHub once a day for one
 small file that names the newest build. Nothing about you or your games goes with it. When there is a newer build:
 **Update**, **What's new** or **Later** (Later waits three days). Update checks the download's size and SHA-256, then
 hands it to Android's installer, and your games, saves and attempts stay. It never pops up over a game.

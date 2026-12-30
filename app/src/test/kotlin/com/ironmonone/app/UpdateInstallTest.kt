@@ -100,98 +100,110 @@ class UpdateInstallTest {
         }
     }
 
-    // ------------------------------------------------------------------ redirects (rc32 audit P3 #75, Blake 2026-10-02)
+    // ------------------------------------------------------------------ redirects (GitHub Releases -> GitHub asset host)
 
     /**
-     * Blake, 2026-10-02: "redirects to GitHub's release files". The real allowlist, held to real addresses: the site's APK
-     * may go on to this project's release file on GitHub, and that on to the host GitHub serves release files from.
-     * Nothing here touches the network.
+     * The real allowlist, held to real addresses: this project's release APK on GitHub may redirect once to the host
+     * GitHub serves release assets from, and nowhere else. Nothing here touches the network.
      */
     @Test
-    fun `only this project's release files on GitHub, and GitHub's file host after them, may be followed`() {
+    fun `only this project's release files on GitHub may redirect to GitHub's file host`() {
         val r = UpdateInstall.Redirects.KAIZOCORE
-        val site = "https://willowcreek.group/kaizocore/KaizoCore-1.0.0-rc35.apk"
-        val gh = "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc35/KaizoCore-1.0.0-rc35.apk"
-        // Where GitHub sent v1.0.0-rc33's APK on 2026-10-02 (its signature made up), and the host it used before.
+        assertEquals(1, UpdateInstall.MAX_REDIRECTS)
+        val gh = "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc43/KaizoCore-1.0.0-rc43.apk"
+        // Where GitHub sent v1.0.0-rc33 and v1.0.0-rc42 assets (signature made up), and the host it used before.
         val asset = "https://release-assets.githubusercontent.com/github-production-release-asset/1359426863/d430450c-f513-4a83-ad50-9bca25eaf818" +
             "?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-10-03T03%3A00%3A00Z&sig=abc%2Bdef%3D" +
-            "&response-content-disposition=attachment%3B%20filename%3DKaizoCore-1.0.0-rc33.apk&response-content-type=application%2Fvnd.android.package-archive"
+            "&response-content-disposition=attachment%3B%20filename%3DKaizoCore-1.0.0-rc43.apk&response-content-type=application%2Fvnd.android.package-archive"
         val older = "https://objects.githubusercontent.com/github-production-release-asset-2e65be/1359426863/123456" +
             "?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=x%2F20261002%2Fus-east-1%2Fs3%2Faws4_request"
-        assertTrue(r.mayFollow(site, gh))
         assertTrue(r.mayFollow(gh, asset), "the encoded slash in GitHub's own query is not a way out of the path")
         assertTrue(r.mayFollow(gh, older))
-        for (bad in listOf(
-            "https://github.com/someone/KaizoCore/releases/download/v1/x.apk",
-            "https://github.com/blakeportable7-del/KaizoCore-mirror/releases/download/v1/x.apk",
-            "https://github.com/blakeportable7-del/KaizoCore/archive/refs/heads/main.zip",
-            "https://github.com/blakeportable7-del/KaizoCore/releases/download/../../../someone/x/releases/download/v1/x.apk",
-            "https://github.com/blakeportable7-del/KaizoCore/releases/download/%2e%2e/%2E%2E/someone/x.apk",
-            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1%2f..%2f..%2fx.apk",
-            "http://github.com/blakeportable7-del/KaizoCore/releases/download/v1/x.apk",
-            "https://github.com@evil.example/blakeportable7-del/KaizoCore/releases/download/v1/x.apk",
-            "https://github.com.evil.example/blakeportable7-del/KaizoCore/releases/download/v1/x.apk",
-            "https://github.com:8443/blakeportable7-del/KaizoCore/releases/download/v1/x.apk",
-            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1/x.apk\\@evil.example",
-            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1/x .apk",
-            asset,
-            "https://willowcreek.group/kaizocore",
-        )) assertFalse(r.mayFollow(site, bad), "from the site: $bad")
         for (bad in listOf(
             "https://evil.githubusercontent.com/github-production-release-asset/1/2",
             "https://release-assets.githubusercontent.com/other/1/2",
             "https://release-assets.githubusercontent.com.evil.example/github-production-release-asset/1/2",
+            "https://release-assets.githubusercontent.com@evil.example/github-production-release-asset/1/2",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/../../../other/1",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/%2e%2e/other/1",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/1%2f..%2f2",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/1%5c..%5c2",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/1\\@evil.example",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/1 2",
             "https://objects.githubusercontent.com/github-production-repository-file-7b20d/1/2",
             "https://raw.githubusercontent.com/blakeportable7-del/KaizoCore/main/x.apk",
             "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1/again.apk",
+            "https://willowcreek.group/kaizocore/KaizoCore-1.0.0-rc43.apk",
             "http://release-assets.githubusercontent.com/github-production-release-asset/1/2",
         )) assertFalse(r.mayFollow(gh, bad), "from GitHub: $bad")
         assertFalse(r.mayFollow(asset, asset), "nothing past the file host")
-        assertFalse(r.mayFollow("https://example.com/x.apk", gh), "and nothing from anywhere else")
+        assertFalse(r.mayFollow("https://willowcreek.group/kaizocore/KaizoCore-1.0.0-rc43.apk", gh), "no willowcreek hop")
+        assertFalse(r.mayFollow("https://github.com/blakeportable7-del/KaizoCore/releases/download/../../../../someone/repo/releases/download/v1/x.apk", asset), "tainted from")
+        assertFalse(r.mayFollow("https://example.com/x.apk", asset), "and nothing from anywhere else")
     }
 
-    /** Local stand-ins, in the real ones' shape, for the site, this project's releases on GitHub and GitHub's file host. */
-    private fun standIns(host: String) = UpdateInstall.Redirects(
-        site = "$host/kaizocore/",
-        releases = "$host/github.com/blakeportable7-del/KaizoCore/releases/download/",
-        assets = listOf("$host/release-assets/github-production-release-asset/"),
+    /** Local stand-ins, in the real ones' shape, for this project's releases on GitHub and GitHub's file host. */
+    private fun standIns(ghHost: String, assetHost: String = ghHost) = UpdateInstall.Redirects(
+        releases = "$ghHost/github.com/blakeportable7-del/KaizoCore/releases/download/",
+        assets = listOf("$assetHost/release-assets/github-production-release-asset/"),
     )
 
-    private val ghPath = "/github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc35/KaizoCore-1.0.0-rc35.apk"
+    private val ghPath = "/github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc43/KaizoCore-1.0.0-rc43.apk"
     private val assetPath = "/release-assets/github-production-release-asset/1359426863/d430450c"
     private fun moved(to: String): (Wire) -> Unit = { w -> w.reply(302, ByteArray(0), "text/plain", listOf("Location" to to)) }
 
     @Test
-    fun `the site may send the APK on to the project's release file on GitHub, and GitHub on to its file host`() = withDir { dir ->
+    fun `GitHub may send the APK on to its release asset host`() = withDir { dir ->
         val asked = Collections.synchronizedList(ArrayList<Request>())
+        val allowedHeaders = setOf("host", "user-agent", "accept", "cache-control", "pragma", "connection", "accept-encoding")
         serve(
-            "/kaizocore/KaizoCore-1.0.0-rc35.apk" to { w -> asked += w.request; moved(ghPath)(w) },
-            ghPath to { w -> asked += w.request; moved("$assetPath?sp=r&sig=abc%2Bdef&response-content-type=application%2Fvnd.android.package-archive")(w) },
             assetPath to { w -> asked += w.request; w.reply(200, build) },
-        ) { host ->
-            val got = UpdateInstall.download("$host/kaizocore/KaizoCore-1.0.0-rc35.apk", dir, build.size.toLong(), buildSha,
-                freeBytes = plenty, redirects = standIns(host))
-            assertIs<UpdateInstall.Download.Done>(got)
-            assertContentEquals(build, got.file.readBytes())
-            assertEquals(listOf("/kaizocore/KaizoCore-1.0.0-rc35.apk", ghPath, assetPath), asked.map { it.target.substringBefore('?') })
-            assertTrue(asked.last().target.endsWith("response-content-type=application%2Fvnd.android.package-archive"), "GitHub's own address, query and all")
-            for (r in asked) {
-                assertEquals("KaizoCore", r.header("User-Agent"), "the user agent names no phone, at every step")
-                assertEquals("identity", r.header("Accept-Encoding"))
+        ) { assetHost ->
+            serve(
+                ghPath to { w ->
+                    asked += w.request
+                    w.reply(
+                        302,
+                        ByteArray(0),
+                        "text/plain",
+                        listOf(
+                            "Location" to "$assetHost$assetPath?sp=r&sig=abc%2Bdef&response-content-type=application%2Fvnd.android.package-archive",
+                            "Set-Cookie" to "_gh_sess=secret; Path=/; HttpOnly",
+                        ),
+                    )
+                },
+            ) { ghHost ->
+                val got = UpdateInstall.download(ghHost + ghPath, dir, build.size.toLong(), buildSha,
+                    freeBytes = plenty, redirects = standIns(ghHost, assetHost))
+                assertIs<UpdateInstall.Download.Done>(got)
+                assertContentEquals(build, got.file.readBytes())
+                assertEquals(listOf(ghPath, assetPath), asked.map { it.target.substringBefore('?') })
+                assertTrue(asked.last().target.endsWith("response-content-type=application%2Fvnd.android.package-archive"), "GitHub's own address, query and all")
+                for (r in asked) {
+                    assertEquals("KaizoCore", r.header("User-Agent"), "the user agent names no phone, at every step")
+                    assertEquals("identity", r.header("Accept-Encoding"))
+                    val names = r.headers.map { it.first.lowercase() }
+                    assertTrue(names.all { it in allowedHeaders }, "unexpected headers: ${names - allowedHeaders}")
+                    assertFalse("cookie" in names, "Set-Cookie must not be echoed on redirect")
+                }
             }
         }
+        assertEquals(
+            UpdateInstall.Download.Failed(UpdateInstall.Why.NETWORK, "timeout"),
+            UpdateInstall.download("http://127.0.0.1:1/a.apk", dir, build.size.toLong(), buildSha, freeBytes = plenty, timeoutMs = 0),
+        )
     }
 
     @Test
     fun `bytes that came by a redirect are held to latest json's size and checksum all the same`() = withDir { dir ->
         val other = build.copyOf().also { it[7] = (it[7] + 1).toByte() }
         serve(
-            "/kaizocore/a.apk" to moved(ghPath), ghPath to moved(assetPath), assetPath to { w -> w.reply(200, other) },
-            "/kaizocore/b.apk" to moved("$ghPath.b"), "$ghPath.b" to moved("$assetPath.b"), "$assetPath.b" to { w -> w.reply(200, build.copyOf(build.size - 1)) },
+            ghPath to moved(assetPath), assetPath to { w -> w.reply(200, other) },
+            "$ghPath.b" to moved("$assetPath.b"), "$assetPath.b" to { w -> w.reply(200, build.copyOf(build.size - 1)) },
         ) { host ->
             assertEquals(UpdateInstall.Download.Failed(UpdateInstall.Why.CHECKSUM),
-                UpdateInstall.download("$host/kaizocore/a.apk", dir, build.size.toLong(), buildSha, freeBytes = plenty, redirects = standIns(host)))
-            val short = UpdateInstall.download("$host/kaizocore/b.apk", dir, build.size.toLong(), buildSha, freeBytes = plenty, redirects = standIns(host))
+                UpdateInstall.download(host + ghPath, dir, build.size.toLong(), buildSha, freeBytes = plenty, redirects = standIns(host)))
+            val short = UpdateInstall.download("$host$ghPath.b", dir, build.size.toLong(), buildSha, freeBytes = plenty, redirects = standIns(host))
             assertIs<UpdateInstall.Download.Failed>(short)
             assertEquals(UpdateInstall.Why.SIZE, short.why)
             assertEquals(emptyList(), leftovers(dir))
@@ -199,26 +211,33 @@ class UpdateInstallTest {
     }
 
     @Test
-    fun `a redirect to another repository or host, past GitHub, or past its file host is a build the site no longer has`() = withDir { dir ->
+    fun `a redirect to another host, back to GitHub, or past its file host is a build GitHub no longer has`() = withDir { dir ->
         val elsewhere = AtomicInteger()
         val other = "/github.com/someone/KaizoCore/releases/download/v1/x.apk"
         serve(
-            "/kaizocore/other-repo.apk" to moved(other),
-            "/kaizocore/other-host.apk" to moved("https://evil.example/x.apk"),
-            "/kaizocore/skips-github.apk" to moved("$assetPath.c"),
-            "/kaizocore/dots.apk" to moved("/github.com/blakeportable7-del/KaizoCore/releases/download/../../../../someone/x.apk"),
-            "/kaizocore/github-elsewhere.apk" to moved("$ghPath.d"), "$ghPath.d" to moved("/somewhere/else.apk"),
-            "/kaizocore/three.apk" to moved("$ghPath.e"), "$ghPath.e" to moved("$assetPath.e"), "$assetPath.e" to moved("$assetPath.f"),
-            "/kaizocore/no-location.apk" to { w -> w.reply(302, ByteArray(0), "text/plain") },
+            "$ghPath.other-repo" to moved(other),
+            "$ghPath.other-host" to moved("https://evil.example/x.apk"),
+            "$ghPath.loop" to moved("$ghPath.loop2"),
+            "$ghPath.dots" to moved("/release-assets/github-production-release-asset/../../../../someone/x.apk"),
+            "$ghPath.github-elsewhere" to moved("/somewhere/else.apk"),
+            "$ghPath.two" to moved("$assetPath.e"), "$assetPath.e" to moved("$assetPath.f"),
+            "$ghPath.no-location" to { w -> w.reply(302, ByteArray(0), "text/plain") },
+            "$ghPath.blank-location" to { w -> w.reply(302, ByteArray(0), "text/plain", listOf("Location" to "   ")) },
+            "$ghPath.not-modified" to { w -> w.reply(304, ByteArray(0), "text/plain", listOf("Location" to assetPath)) },
             other to { w -> elsewhere.incrementAndGet(); w.reply(200, build) },
-            "$assetPath.c" to { w -> elsewhere.incrementAndGet(); w.reply(200, build) },
+            "$ghPath.loop2" to { w -> elsewhere.incrementAndGet(); w.reply(200, build) },
             "/somewhere/else.apk" to { w -> elsewhere.incrementAndGet(); w.reply(200, build) },
             "$assetPath.f" to { w -> elsewhere.incrementAndGet(); w.reply(200, build) },
         ) { host ->
-            for (name in listOf("other-repo", "other-host", "skips-github", "dots", "github-elsewhere", "three", "no-location")) {
-                val got = UpdateInstall.download("$host/kaizocore/$name.apk", dir, build.size.toLong(), buildSha, freeBytes = plenty, redirects = standIns(host))
-                assertEquals(UpdateInstall.Download.Failed(UpdateInstall.Why.GONE, "HTTP 302"), got, name)
+            for (suffix in listOf("other-repo", "other-host", "loop", "dots", "github-elsewhere", "two", "no-location", "blank-location")) {
+                val got = UpdateInstall.download("$host$ghPath.$suffix", dir, build.size.toLong(), buildSha, freeBytes = plenty, redirects = standIns(host))
+                assertEquals(UpdateInstall.Download.Failed(UpdateInstall.Why.GONE, "HTTP 302"), got, suffix)
             }
+            assertEquals(
+                UpdateInstall.Download.Failed(UpdateInstall.Why.GONE, "HTTP 304"),
+                UpdateInstall.download("$host$ghPath.not-modified", dir, build.size.toLong(), buildSha, freeBytes = plenty, redirects = standIns(host)),
+                "not-modified",
+            )
             assertEquals(0, elsewhere.get(), "nothing anywhere else was asked for")
             assertEquals(emptyList(), leftovers(dir))
         }
@@ -497,10 +516,13 @@ class UpdateInstallTest {
         assertEquals("Android did not install it.", UpdateCheck.installFailed(""))
         assertEquals("Android did not install it. It said: no room", UpdateCheck.installFailed("no room"))
         assertEquals(
-            "You have 1.0.0-rc31. The new build is 121 MB from willowcreek.group. Update downloads it, checks it and asks " +
+            "You have 1.0.0-rc31. The new build is 121 MB from GitHub. Update downloads it, checks it and asks " +
                 "Android to install it over this one. Your saves, runs and settings stay.",
             UpdateCheck.promptBody("1.0.0-rc31", UpdateCheck.demo(40).copy(version = "1.0.0-rc32", bytes = 120_536_427)),
         )
+        assertEquals("The download did not match the build GitHub names, so it was not installed. Try again.", UpdateCheck.failText(UpdateInstall.Why.CHECKSUM, 120_536_427))
+        assertEquals("GitHub did not send the update. Try again later.", UpdateCheck.failText(UpdateInstall.Why.HTTP, 120_536_427))
+        assertEquals("That build is no longer on GitHub. Try again later.", UpdateCheck.failText(UpdateInstall.Why.GONE, 120_536_427))
     }
 
     // ------------------------------------------------------------------ wiring (runs only on a phone)

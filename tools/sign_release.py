@@ -4,7 +4,7 @@
     python tools/sign_release.py --setup                      once, after making the key: link it to the debug key
     python tools/sign_release.py <unsigned.apk> <signed.apk>  each release (tools/release.sh runs it after the build)
 
-Blake runs it, in a console window (Windows Terminal or PowerShell): apksigner asks for the release key's password
+Run it yourself, in a console window (Windows Terminal or PowerShell): apksigner asks for the release key's password
 itself. Nothing passes the password in, writes it down or keeps it. The debug key's password is AGP's public default.
 
 Every copy of KaizoCore installed before the switch trusts only the debug key in ~/.android/debug.keystore, so a release
@@ -34,7 +34,10 @@ def fail(msg):
 def run_apksigner(args, password):
     """apksigner with the terminal, so it asks for the release key's password itself. [password] is for
     sign_release_test.py alone: its throwaway key's password, on apksigner's standard input."""
-    cmd = ['java', '-jar', rc.APKSIGNER_JAR] + args
+    why = rc.tool_problem(need_zipalign=False)
+    if why:
+        fail(why)
+    cmd = [rc.JAVA, '-jar', rc.APKSIGNER_JAR] + args
     if password is None:
         return subprocess.run(cmd).returncode
     return subprocess.run(cmd, input=password + '\n', text=True, capture_output=True).returncode
@@ -49,7 +52,10 @@ def debug_signer(keystore):
     return ['--ks', keystore, '--ks-key-alias', rc.DEBUG_ALIAS, '--ks-pass', 'pass:' + rc.DEBUG_STOREPASS]
 
 
-def check_keys(players, debug_keystore, release_keystore, password):
+def check_keys(players, debug_keystore, release_keystore, password, need_zipalign=False):
+    why = rc.tool_problem(need_zipalign=need_zipalign)
+    if why:
+        fail(why)
     if rc.keystore_cert(debug_keystore) != players:
         fail('%s is missing or is not the key players have: restore it from the backup first' % debug_keystore)
     if not os.path.isfile(release_keystore):
@@ -65,6 +71,11 @@ def setup(certs, lineage, debug_keystore, release_keystore, alias, password=None
     if release is not None:
         fail('%s already pins the release key %s: signing with another one would strand every phone that took it' % (certs, release))
     check_keys(players, debug_keystore, release_keystore, password)
+    text = open(certs, encoding='utf-8').read()
+    lines = text.splitlines(True)
+    at = [i for i, l in enumerate(lines) if l.split('#', 1)[0].split()[:1] == ['release']]
+    if len(at) != 1:
+        fail('%s has %d release lines, not one' % (certs, len(at)))
     tmp = tempfile.mkdtemp(prefix='kclineage')
     try:
         out = os.path.join(tmp, 'release.lineage')
@@ -83,11 +94,6 @@ def setup(certs, lineage, debug_keystore, release_keystore, alias, password=None
         shutil.copyfile(out, lineage)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    text = open(certs, encoding='utf-8').read()
-    lines = text.splitlines(True)
-    at = [i for i, l in enumerate(lines) if l.split('#', 1)[0].split()[:1] == ['release']]
-    if len(at) != 1:
-        fail('%s has %d release lines, not one' % (certs, len(at)))
     lines[at[0]] = 'release %s\n' % new
     with open(certs, 'w', encoding='utf-8', newline='\n') as f:
         f.write(''.join(lines))
@@ -103,19 +109,32 @@ def setup(certs, lineage, debug_keystore, release_keystore, alias, password=None
 
 def sign(unsigned, signed, certs, lineage, debug_keystore, release_keystore, alias, password=None):
     """Each release: v2 by the debug key, v3 by the release key from Android 9 on, with the lineage; then verified."""
+    if not os.path.isfile(unsigned):
+        fail('unsigned APK not found: %s' % unsigned)
+    if os.path.normcase(os.path.abspath(unsigned)) == os.path.normcase(os.path.abspath(signed)):
+        fail('unsigned and signed APK paths must be different: %s' % unsigned)
     players, release = rc.pinned_certs(certs)
     if release is None:
         fail('no release key is pinned in %s: until it is, Gradle signs a release with the debug key, and this script has '
              'nothing to do' % certs)
+    why = rc.tool_problem(need_zipalign=True)
+    if why:
+        fail(why)
     chain = rc.read_lineage(lineage) if os.path.isfile(lineage) else None
     if not chain or [n['sha'] for n in chain] != [players, release]:
         fail('%s is not the lineage from the debug key to the pinned release key %s' % (lineage, release))
-    check_keys(players, debug_keystore, release_keystore, password)
+    check_keys(players, debug_keystore, release_keystore, password, need_zipalign=True)
     if os.path.exists(signed):
         os.remove(signed)
     print('== signing %s: apksigner asks for the release key\'s password' % unsigned)
-    if run_apksigner(['sign'] + debug_signer(debug_keystore) + ['--next-signer'] + release_signer(release_keystore, alias, password) +
-                     ['--lineage', lineage, '--rotation-min-sdk-version', '28', '--out', signed, unsigned], password) != 0:
+    try:
+        code = run_apksigner(['sign'] + debug_signer(debug_keystore) + ['--next-signer'] + release_signer(release_keystore, alias, password) +
+                             ['--lineage', lineage, '--rotation-min-sdk-version', '28', '--out', signed, unsigned], password)
+    except BaseException:
+        if os.path.exists(signed):
+            os.remove(signed)
+        raise
+    if code != 0:
         # apksigner can leave a part-written file behind, and nothing half signed may sit where an APK is looked for.
         if os.path.exists(signed):
             os.remove(signed)
@@ -123,8 +142,7 @@ def sign(unsigned, signed, certs, lineage, debug_keystore, release_keystore, ali
     s = rc.read_signing(signed)
     print(rc.describe_signing(s))
     why = rc.signing_problem(s, players, release)
-    zipalign = os.path.join(rc.BUILD_TOOLS, 'zipalign.exe' if os.name == 'nt' else 'zipalign')
-    if why is None and subprocess.run([zipalign, '-c', '4', signed], capture_output=True).returncode != 0:
+    if why is None and subprocess.run([rc.ZIPALIGN, '-c', '4', signed], capture_output=True).returncode != 0:
         why = 'it is not 4-byte aligned, and Android 11 and later refuse such an APK'
     if why:
         os.remove(signed)

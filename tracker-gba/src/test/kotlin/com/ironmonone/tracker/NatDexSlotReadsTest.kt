@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -15,11 +14,11 @@ import kotlin.test.assertTrue
  * confirm-starter task. Pinned against both real 1.2.1 ROMs, then driven.
  */
 class NatDexSlotReadsTest {
-    private val frFile = File("C:/Users/bepor/IronMonOne/.vendor/roms/firered-natdex-121.gba")
-    private val emFile = File("C:/Users/bepor/IronMonOne/.vendor/roms/emerald-natdex-121.gba")
+    private val frFile = "firered-natdex-121.gba"
+    private val emFile = "emerald-natdex-121.gba"
     /** Nat. Dex 1.2.2, the release the app makes since 2026-11-12: everything after the key items pocket moved 8 bytes. */
-    private val frFile122 = File("C:/Users/bepor/IronMonOne/.vendor/roms/firered-natdex-122.gba")
-    private val emFile122 = File("C:/Users/bepor/IronMonOne/.vendor/roms/emerald-natdex-122.gba")
+    private val frFile122 = "firered-natdex-122.gba"
+    private val emFile122 = "emerald-natdex-122.gba"
     private val SB1 = 0x02025000L
     private val SB2 = 0x02024000L
 
@@ -36,7 +35,7 @@ class NatDexSlotReadsTest {
         }
     }
 
-    private fun load(f: File): Mem? = if (f.exists()) Mem(f.readBytes()) else { println("SKIP: ${f.name} missing"); null }
+    private fun load(name: String): Mem? = Dumps.rom(name)?.let { Mem(it.readBytes()) } ?: run { println("SKIP: $name missing"); null }
 
     /** A party record: personality = trainer id = 24, so key 0 and substructures G, A, E, M. */
     private fun stageMon(mem: Mem, at: Long, l: PokemonDecoder.Layout, species: Int, level: Int, exp: Long = 0, status: Long = 0) {
@@ -97,7 +96,7 @@ class NatDexSlotReadsTest {
             val words = (0x0800044CL..0x08000466L step 2).map { a -> mem.reader().read(a, 2).let { it.u16(0) } }
             // sizeofStatus3, SideStatuses, SideTimers, DisableStruct; timers Reflect, LightScreen,
             // Spikes, Safeguard, Mist; wish Future counter/source, Wish counter/source, Knock Off.
-            assertEquals(listOf(4, 2, 0xC, 0x1C, 0, 2, 0xA, 6, 4, 0, 4, 0x20, 0x24, 0x29), words, f.name)
+            assertEquals(listOf(4, 2, 0xC, 0x1C, 0, 2, 0xA, 6, 4, 0, 4, 0x20, 0x24, 0x29), words, f)
         }
     }
 
@@ -106,7 +105,7 @@ class NatDexSlotReadsTest {
         // The balls pocket where each release keeps it: 1.2.1 0x580, 1.2.2 0x588 (two more key item slots before it).
         for ((file, balls) in listOf(frFile to 0x580L, frFile122 to 0x588L)) {
             val mem = load(file) ?: continue
-            assertEquals(balls, GameMap.resolve(mem.reader()).bagBallsOffset, file.name)
+            assertEquals(balls, GameMap.resolve(mem.reader()).bagBallsOffset, file)
             expBarAndStarterPreview(mem, balls)
         }
     }

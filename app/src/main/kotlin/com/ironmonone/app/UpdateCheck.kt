@@ -10,32 +10,85 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The in-app update check (2026-09-29). The site publishes one small file that names the newest
- * build, [URL]. The app reads it, compares the version code with its own and, when the site has
- * a newer one, offers to open the APK in the browser. It never downloads or installs anything
- * itself: the browser downloads, the player opens the file, Android asks its own questions.
+ * The in-app update check (2026-09-29; moved to GitHub Releases in rc43). Each GitHub release
+ * attaches one small manifest, [URL], which redirects to the newest release's copy. The app
+ * reads it, compares the version code with its own and, when a newer build is out, offers to
+ * update in one tap (UpdateInstall) or open the release APK in the browser.
  *
- * What is trusted, and why so little: the link the app opens comes out of a file fetched over
- * the network, so [parse] refuses an APK link that is not on willowcreek.group/kaizocore/ and a
- * notes or page link that is not on our site or the project's own repository. A wrong file can
- * then offer a build from our own site and nothing else.
+ * What is trusted, and why so little: the link the app downloads or opens comes out of a file
+ * fetched over the network, so [parse] refuses any APK link that is not a clean release asset
+ * under this project's GitHub Releases download path, and drops any notes or page link that is
+ * not under this project's repository or willowcreek.group. [fetch] follows only bounded GitHub
+ * Releases redirects ([Redirects.KAIZOCORE]) from [URL] to this project's tagged latest.json
+ * and on to GitHub's release asset host.
  *
- * What it sends: one GET with User-Agent "KaizoCore" (Android's default names the phone model),
- * no cookie, no id, no query. The card on INFO promises exactly that, and a test holds it.
+ * What it sends: GET requests with User-Agent "KaizoCore" (Android's default names the phone
+ * model), Accept "application/json", and Cache-Control "no-cache", with no cookie, no id and no
+ * query. The card on INFO promises exactly that, and a test holds it.
  *
  * Everything that touches the network runs on Dispatchers.IO, and every failure comes back as
  * null or false. A phone with no signal, a captive portal or a bad file must never reach the UI.
  */
 object UpdateCheck {
 
-    /** The one file the site serves: flat JSON, unknown keys ignored, key order not guaranteed. */
-    const val URL = "https://willowcreek.group/kaizocore/latest.json"
+    /** The one file GitHub Releases serves: flat JSON, unknown keys ignored, key order not guaranteed. */
+    const val URL = "https://github.com/blakeportable7-del/KaizoCore/releases/latest/download/latest.json"
 
-    /** The APK has to live under here. The app opens whatever link it is given, so only our own site is trusted. */
-    const val APK_PREFIX = "https://willowcreek.group/kaizocore/"
-    private const val SITE_PREFIX = "https://willowcreek.group/"
+    /** The APK has to live under here: this project's tagged release assets on GitHub. */
+    const val APK_PREFIX = "https://github.com/blakeportable7-del/KaizoCore/releases/download/"
     private const val REPO_PREFIX = "https://github.com/blakeportable7-del/KaizoCore/"
+    private const val SITE_PREFIX = "https://willowcreek.group/"
     private const val APP = "KaizoCore"
+
+    /**
+     * Where GitHub serves release assets from, each ending past its host and release-asset path
+     * prefix (checked 2026-10-02 on v1.0.0-rc33 and 2026-12-16 on v1.0.0-rc42).
+     */
+    internal val ASSET_PREFIXES = listOf(
+        "https://release-assets.githubusercontent.com/github-production-release-asset/",
+        "https://objects.githubusercontent.com/github-production-release-asset-2e65be/",
+    )
+
+    /** The most redirects a manifest fetch follows: latest/download to tagged download to GitHub's asset host. */
+    const val MAX_REDIRECTS = 2
+
+    private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
+    private val DOT_SEGMENT = Regex("/\\.\\.?(/|$)")
+
+    /**
+     * Where the manifest fetch may follow a redirect: from [latest] to this project's tagged
+     * latest.json under [releases] (or directly to [assets]), and from [releases] to [assets].
+     * Nothing past [assets] and no loops.
+     */
+    class Redirects(
+        private val latest: String,
+        private val releases: String,
+        private val assets: List<String>,
+    ) {
+        fun mayFollow(from: String, to: String): Boolean {
+            if (!plainUrl(from) || !plainUrl(to)) return false
+            return when {
+                from == latest -> isTaggedManifest(to) || assets.any { to.startsWith(it) }
+                isTaggedManifest(from) -> assets.any { to.startsWith(it) }
+                else -> false
+            }
+        }
+
+        private fun isTaggedManifest(url: String): Boolean {
+            if (!url.startsWith(releases)) return false
+            val rest = url.substring(releases.length).substringBefore('?').substringBefore('#')
+            val slash = rest.indexOf('/')
+            return slash > 0 && rest.indexOf('/', slash + 1) < 0 && rest.substring(slash + 1) == "latest.json"
+        }
+
+        companion object {
+            val KAIZOCORE = Redirects(
+                latest = URL,
+                releases = APK_PREFIX,
+                assets = ASSET_PREFIXES,
+            )
+        }
+    }
 
     /** Device-local state, directly in filesDir. Not in the backup: another phone's snooze means nothing here. */
     const val STATE_FILE = "update-check.txt"
@@ -69,18 +122,18 @@ object UpdateCheck {
 
     const val CARD_TITLE = "Updates"
     const val TOGGLE_LABEL = "Check for a new build once a day"
-    const val CARD_HINT = "It asks willowcreek.group for one small file that names the newest build, and sends nothing " +
+    const val CARD_HINT = "It asks GitHub for one small file that names the newest build, and sends nothing " +
         "else: no account, no phone details, nothing about your games."
     const val CHECKING = "Checking..."
     const val CURRENT = "You have the newest build."
-    const val UNREACHABLE = "Could not reach willowcreek.group. Try again later."
+    const val UNREACHABLE = "Could not reach GitHub. Try again later."
     /** Where a tapped link found nothing to open it: a link with no browser crashed the app once (audit, 2026-09-27). */
     const val NO_BROWSER = "No browser on this phone."
 
     fun promptTitle(m: Manifest): String = "KaizoCore ${m.version} is out"
 
     fun promptBody(installedName: String, m: Manifest): String =
-        "You have $installedName. The new build is ${megabytes(m.bytes)} MB from willowcreek.group. " +
+        "You have $installedName. The new build is ${megabytes(m.bytes)} MB from GitHub. " +
             "Update downloads it, checks it and asks Android to install it over this one. " +
             "Your saves, runs and settings stay."
 
@@ -107,11 +160,11 @@ object UpdateCheck {
         // The room for the download and for Android's own copy of it (rc32 audit P2 #103).
         UpdateInstall.Why.NO_SPACE -> "Not enough free space: the update needs about ${megabytes(UpdateInstall.needBytes(bytes))} MB."
         UpdateInstall.Why.SIZE, UpdateInstall.Why.CHECKSUM ->
-            "The download did not match the build the site names, so it was not installed. Try again."
+            "The download did not match the build GitHub names, so it was not installed. Try again."
         UpdateInstall.Why.NETWORK -> "The download stopped. Check the connection and try again."
-        // An answer from the site is not a connection problem (rc32 audit P3 #76).
-        UpdateInstall.Why.HTTP -> "The site did not send the update. Try again later."
-        UpdateInstall.Why.GONE -> "That build is no longer on willowcreek.group. Try again later."
+        // An answer from the host is not a connection problem (rc32 audit P3 #76).
+        UpdateInstall.Why.HTTP -> "GitHub did not send the update. Try again later."
+        UpdateInstall.Why.GONE -> "That build is no longer on GitHub. Try again later."
         UpdateInstall.Why.CANCELLED -> "Download canceled."
     }
 
@@ -137,21 +190,46 @@ object UpdateCheck {
         if (m["app"] != APP) return null
         val code = (m["versionCode"] as? Long)?.takeIf { it > 0 } ?: return null
         val version = (m["version"] as? String)?.takeIf { VERSION.matches(it) } ?: return null
-        val apk = (m["apk"] as? String)?.takeIf { ours(it, APK_PREFIX) } ?: return null
+        val apk = (m["apk"] as? String)?.takeIf { oursApk(it) } ?: return null
         val bytes = (m["bytes"] as? Long)?.takeIf { it > 0 } ?: return null
         val sha = (m["sha256"] as? String)?.takeIf { SHA256.matches(it) } ?: return null
         val notes = (m["notes"] as? String)?.takeIf { ours(it, REPO_PREFIX, SITE_PREFIX) }
-        val page = (m["page"] as? String)?.takeIf { ours(it, SITE_PREFIX) }
+        val page = (m["page"] as? String)?.takeIf { ours(it, REPO_PREFIX, SITE_PREFIX) }
         return Manifest(code, version, apk, bytes, sha, notes, page)
     }
 
     /**
-     * True for a link that starts with one of [prefixes] and is a single clean token: no space,
-     * control character or backslash for a browser to read differently from us. The prefix ends
-     * at a slash past the host, so a look-alike host or a user-info trick cannot pass it.
+     * One clean URL token: no space, control character or backslash, and no dot segment or encoded
+     * dot, slash or backslash in the path to walk out of a multi-tenant prefix on github.com.
+     * The query is left alone: GitHub's signed asset links carry encoded slashes in query values.
+     */
+    internal fun plainUrl(u: String): Boolean {
+        if (u.any { it <= ' ' || it == '\u007f' || it == '\\' }) return false
+        val path = u.substringBefore('?').substringBefore('#')
+        return !DOT_SEGMENT.containsMatchIn(path) &&
+            !path.contains("%2e", ignoreCase = true) &&
+            !path.contains("%2f", ignoreCase = true) &&
+            !path.contains("%5c", ignoreCase = true)
+    }
+
+    /**
+     * True for a link that starts with one of [prefixes] and stays inside that prefix as one clean
+     * token. Each prefix ends at a slash past the host (or repository path), so a look-alike host,
+     * user-info trick or path traversal cannot pass it.
      */
     private fun ours(url: String, vararg prefixes: String): Boolean =
-        prefixes.any { url.startsWith(it) } && url.none { it <= ' ' || it == '\u007f' || it == '\\' }
+        prefixes.any { url.startsWith(it) } && plainUrl(url)
+
+    /** An APK asset under [APK_PREFIX]: exactly `<tag>/<name>.apk` with a non-empty tag and stem. */
+    private fun oursApk(url: String): Boolean {
+        if (!ours(url, APK_PREFIX)) return false
+        val rest = url.substring(APK_PREFIX.length).substringBefore('?').substringBefore('#')
+        val slash = rest.indexOf('/')
+        return slash > 0 &&
+            rest.indexOf('/', slash + 1) < 0 &&
+            rest.endsWith(".apk") &&
+            rest.length > slash + 5
+    }
 
     /** A version code newer than the installed one. Older or equal is not an update. */
     fun isNewer(m: Manifest, installedCode: Long): Boolean = m.versionCode > installedCode
@@ -237,50 +315,70 @@ object UpdateCheck {
 
     // --------------------------------------------------------------- fetch
     /**
-     * Asks the site for the manifest. Blocking: callers wrap it in withContext(Dispatchers.IO).
+     * Asks GitHub for the manifest. Blocking: callers wrap it in withContext(Dispatchers.IO).
      * Null for anything but a whole, valid manifest in a 200 answer, including every exception.
      *
-     * A redirect is not followed. The card says the question goes to willowcreek.group and
-     * nowhere else, and a followed redirect could send it to another host. The user agent is set
-     * because the default one names the phone's model.
+     * Follows only bounded redirects allowed by [redirects] (by default [Redirects.KAIZOCORE]),
+     * sharing one total wall-clock budget of [timeoutMs] across every hop and the body read.
+     * The user agent is set on every hop because Android's default names the phone's model.
      */
-    fun fetch(url: String = URL, timeoutMs: Int = 6000): Manifest? {
+    fun fetch(url: String = URL, timeoutMs: Int = 10_000, redirects: Redirects = Redirects.KAIZOCORE): Manifest? {
+        if (timeoutMs <= 0) return null
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
         var conn: HttpURLConnection? = null
-        return try {
-            conn = java.net.URL(url).openConnection() as HttpURLConnection
-            conn.requestMethod = "GET"
-            conn.connectTimeout = timeoutMs
-            conn.readTimeout = timeoutMs
-            conn.useCaches = false
-            conn.instanceFollowRedirects = false
-            conn.setRequestProperty("User-Agent", APP)
-            conn.setRequestProperty("Accept", "application/json")
-            conn.setRequestProperty("Cache-Control", "no-cache")
-            if (conn.responseCode != 200) return null
-            val body = conn.inputStream.use { readBounded(it, MAX_BODY, timeoutMs) } ?: return null
-            parse(String(body, Charsets.UTF_8))
+        try {
+            var at = url
+            var followed = 0
+            while (true) {
+                val remainingMs = ((deadline - System.nanoTime()) / 1_000_000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                if (remainingMs <= 0) return null
+                val c = java.net.URL(at).openConnection() as HttpURLConnection
+                conn = c
+                c.requestMethod = "GET"
+                c.connectTimeout = remainingMs
+                c.readTimeout = remainingMs
+                c.useCaches = false
+                c.instanceFollowRedirects = false
+                c.setRequestProperty("User-Agent", APP)
+                c.setRequestProperty("Accept", "application/json")
+                c.setRequestProperty("Cache-Control", "no-cache")
+                val code = c.responseCode
+                if (code in REDIRECT_CODES) {
+                    val loc = c.getHeaderField("Location")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+                    val next = runCatching { java.net.URL(java.net.URL(at), loc).toString() }.getOrNull() ?: return null
+                    if (followed >= MAX_REDIRECTS || !redirects.mayFollow(at, next)) return null
+                    runCatching { c.disconnect() }
+                    conn = null
+                    at = next
+                    followed++
+                    continue
+                }
+                if (code != 200) return null
+                val body = c.inputStream.use { readBounded(it, MAX_BODY, deadline) } ?: return null
+                return parse(String(body, Charsets.UTF_8))
+            }
         } catch (e: Exception) {
-            null
+            return null
         } finally {
-            conn?.disconnect()
+            runCatching { conn?.disconnect() }
         }
     }
 
     /**
-     * Reads the whole stream, or null when it runs past [max] bytes or takes longer than
-     * [budgetMs]. The read timeout only bounds each read, so a server that trickles a byte at a
-     * time could otherwise hold the check for as long as it liked.
+     * Reads the whole stream, or null when it runs past [max] bytes or passes [deadline].
+     * The read timeout only bounds each read, so a server that trickles a byte at a time
+     * could otherwise hold the check for as long as it liked.
      */
-    private fun readBounded(input: InputStream, max: Int, budgetMs: Int): ByteArray? {
-        val deadline = System.nanoTime() + budgetMs * 1_000_000L
+    private fun readBounded(input: InputStream, max: Int, deadline: Long): ByteArray? {
         val out = ByteArrayOutputStream()
         val buf = ByteArray(2048)
         while (true) {
+            if (System.nanoTime() - deadline > 0) return null
             val n = input.read(buf)
             if (n < 0) return out.toByteArray()
             if (out.size() + n > max) return null
             out.write(buf, 0, n)
-            if (System.nanoTime() > deadline) return null
+            if (System.nanoTime() - deadline > 0) return null
         }
     }
 
@@ -374,11 +472,11 @@ object UpdateCheck {
     fun demo(installedCode: Long): Manifest = Manifest(
         versionCode = installedCode + 1,
         version = "1.0.0-rc99",
-        apk = APK_PREFIX + "KaizoCore-1.0.0-rc99.apk",
+        apk = APK_PREFIX + "v1.0.0-rc99/KaizoCore-1.0.0-rc99.apk",
         bytes = 120_385_434L,
         sha256 = "0".repeat(64),
         notes = REPO_PREFIX + "releases/tag/v1.0.0-rc99",
-        page = "https://willowcreek.group/kaizocore",
+        page = REPO_PREFIX + "releases/latest",
     )
 
     // ---------------------------------------------------------------- json

@@ -18,15 +18,33 @@ import kotlin.test.assertTrue
  */
 class HnsTrackerTest {
     companion object {
-        /** IRONMON_HNS, else the first .vendor/hns holding hns-kaizo.gba from the working folder up, else the main checkout's. */
+        /** IRONMON_HNS, sibling hns of IRONMON_ROMS, else the first .vendor/hns holding an HnS build from the working folder up. */
         fun romDir(): File? {
-            System.getenv("IRONMON_HNS")?.let(::File)?.takeIf { it.isDirectory }?.let { return it }
+            val candidates = ArrayList<File>()
+            System.getenv("IRONMON_HNS")?.takeIf { it.isNotBlank() }?.let { candidates += File(it) }
+            System.getenv("IRONMON_ROMS")?.takeIf { it.isNotBlank() }?.let { File(it).absoluteFile.parentFile }
+                ?.let { candidates += File(it, "hns") }
             var d: File? = File("").absoluteFile
             while (d != null) {
-                File(d, ".vendor/hns").takeIf { File(it, "hns-kaizo.gba").isFile }?.let { return it }
+                candidates += File(d, ".vendor/hns")
+                val git = File(d, ".git")
+                if (git.isFile) {
+                    val text = git.readText().replace('\\', '/')
+                    if ("gitdir:" in text) {
+                        val raw = text.substringAfter("gitdir:").trim()
+                        if ("/.git/" in raw) {
+                            candidates += d.resolve(raw.substringBefore("/.git/")).resolve(".vendor/hns")
+                        }
+                    }
+                }
                 d = d.parentFile
             }
-            return File("C:/Users/bepor/IronMonOne/.vendor/hns").takeIf { it.isDirectory }
+            val names = listOf(
+                "hns-kaizo.gba",
+                "hns-kaizo-%08X.gba".format(HnsLayout.APP_BUILD_CRC),
+                "hns-kaizo-%08X.gba".format(HnsLayout.PC_BUILD_CRC),
+            )
+            return candidates.firstOrNull { dir -> dir.isDirectory && names.any { File(dir, it).isFile } }
         }
     }
 
@@ -132,6 +150,9 @@ class HnsTrackerTest {
         try {
             for ((pc, path) in listOf(false to "../app/src/main/assets/hns/layout-kaizo.json", true to "../desktop/assets/hns/layout-kaizo.json")) {
                 HnsLayout.pcBuild = pc
+                // desktop/assets (the PC's build) is left out of the public repo, so without it only the app's export is
+                // checked. Under the release gate it is required.
+                if (!File(path).isFile && !Dumps.required) { println("HnsTrackerTest: $path skipped, not in this checkout"); continue }
                 val json = File(path).readText()
                 assertEquals("%08X".format(HnsLayout.BUILD_CRC), Regex("\"buildCrc\":\\s*\"(\\w+)\"").find(json)!!.groupValues[1])
                 val syms = Regex("\"(\\w+)\":\\s*\\{\"addr\":\\s*\"0x([0-9A-F]{8})\",\\s*\"size\"").findAll(json.substringAfter("\"symbols\"").substringBefore("\"labels\""))

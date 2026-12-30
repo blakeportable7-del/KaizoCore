@@ -2,7 +2,6 @@ package com.ironmonone.tracker
 
 import com.ironmonone.tracker.nuzlocke.LevelCapTable
 import com.ironmonone.tracker.nuzlocke.NuzlockeSystem
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -79,10 +78,8 @@ class GbTrainerRomTest {
 
     // ---------------------------------------------------------------- the real games
 
-    private val roms: File = System.getenv("IRONMON_ROMS")?.let(::File)?.takeIf { it.isDirectory } ?: File("C:/Users/bepor/IronMonOne/.vendor/roms")
-
     private fun rom(file: String): ByteArray? {
-        val f = Dumps.file(roms, file)
+        val f = Dumps.rom(file)
         if (f == null) { println("SKIP: $file is not on this machine"); return null }
         return f.readBytes()
     }

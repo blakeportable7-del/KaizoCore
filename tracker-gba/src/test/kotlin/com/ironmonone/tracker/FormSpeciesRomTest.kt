@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -13,8 +12,6 @@ import kotlin.test.assertTrue
  * the dumps where they lie; a dump not on this machine skips its part with a line saying so.
  */
 class FormSpeciesRomTest {
-
-    private val roms: File = System.getenv("IRONMON_ROMS")?.let(::File)?.takeIf { it.isDirectory } ?: File("C:/Users/bepor/IronMonOne/.vendor/roms")
 
     private fun romOnly(bytes: ByteArray) = MemoryReader { address, length ->
         val off = (address - 0x08000000L).toInt()
@@ -31,7 +28,7 @@ class FormSpeciesRomTest {
     fun `the Nat Dex builds and MaxDex read each form's own row`() {
         for ((rom, list) in listOf("firered-natdex-121.gba" to "/natdex/species.tsv", "emerald-natdex-121.gba" to "/natdex/species.tsv",
             "firered-maxdex.gba" to "/maxdex/species.tsv")) {
-            val f = Dumps.file(roms, rom) ?: run { println("SKIP: $rom is not on this machine"); null } ?: continue
+            val f = Dumps.rom(rom) ?: run { println("SKIP: $rom is not on this machine"); null } ?: continue
             val mem = romOnly(f.readBytes())
             val t = GbaTracker(mem, assertNotNull(GameMap.resolveOrNull(mem), rom))
             val id = names(list)

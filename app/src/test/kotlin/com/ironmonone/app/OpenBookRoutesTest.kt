@@ -18,11 +18,9 @@ import kotlin.test.assertTrue
  * the route info screen asks for it on Dispatchers.Default.
  */
 class OpenBookRoutesTest {
-    private val emerald = File("C:/Users/bepor/IronMonOne/.vendor/roms/emerald-u.gba")
-
     /** Emerald's tracker: on the real ROM, so species have their names, else on empty memory (names are "#id"). */
     private fun tracker(): Pair<GbaTracker, Boolean> {
-        if (!emerald.exists()) return GbaTracker(MemoryReader { _, n -> ByteArray(n) }, GameMap.EMERALD_U) to false
+        val emerald = Dumps.rom("emerald-u.gba") ?: return GbaTracker(MemoryReader { _, n -> ByteArray(n) }, GameMap.EMERALD_U) to false
         val bytes = emerald.readBytes()
         val mem = MemoryReader { address, length ->
             val off = (address - 0x08000000L).toInt()

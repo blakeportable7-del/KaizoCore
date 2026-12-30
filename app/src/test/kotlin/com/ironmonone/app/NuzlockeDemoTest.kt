@@ -35,10 +35,8 @@ import kotlin.test.assertTrue
  */
 class NuzlockeDemoTest {
 
-    private val roms: File = System.getenv("IRONMON_ROMS")?.let(::File)?.takeIf { it.isDirectory } ?: File("C:/Users/bepor/IronMonOne/.vendor/roms")
-
     private fun rom(name: String): ByteArray? {
-        val f = Dumps.file(roms, name)
+        val f = Dumps.rom(name)
         if (f == null) { println("SKIP: $name is not on this machine"); return null }
         return f.readBytes()
     }

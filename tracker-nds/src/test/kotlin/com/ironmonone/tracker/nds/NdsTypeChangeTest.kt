@@ -11,8 +11,6 @@ import kotlin.test.assertEquals
  * HeartGold battle is NdsFormsTest's.
  */
 class NdsTypeChangeTest {
-    private val roms: File = System.getenv("IRONMON_ROMS")?.let(::File)?.takeIf { it.isDirectory } ?: File("C:/Users/bepor/IronMonOne/.vendor/roms")
-
     private val ram = ByteArray(0x400000)
     private val globalRel = 0x100000L
     private val versionRel = 0x180000L
@@ -115,7 +113,7 @@ class NdsTypeChangeTest {
     @Test
     fun `Natural Gift takes your berry's type from the Gen 5 ROM's item data`() {
         for (name in listOf("black2-u.nds", "white2-u.nds")) {
-            val rom = Dumps.file(roms, name) ?: continue
+            val rom = Dumps.rom(name) ?: continue
             val ng = NdsMoveTypes.naturalGiftTypes(rom, 5)
             assertEquals(listOf("FIRE", "WATER", "ELECTRIC", "NORMAL", "GRASS", "BUG"), listOf(149, 150, 151, 200, 201, 208).map { ng[it] }, name)
             val t = NdsTracker(NdsMemoryReader { _, _ -> ByteArray(0) }, null, NdsGameMap.B2W2, rom)
@@ -123,6 +121,6 @@ class NdsTypeChangeTest {
             assertEquals("FIRE", t.withMoveTypes(c, own = true).moves.single().type, name)
             assertEquals("NORMAL", t.withMoveTypes(c, own = false).moves.single().type, "$name: an opponent's berry is never known")
         }
-        roms.resolve("heartgold-u.nds").takeIf { it.isFile }?.let { assertEquals(emptyMap(), NdsMoveTypes.naturalGiftTypes(it, 4)) }
+        Dumps.rom("heartgold-u.nds")?.let { assertEquals(emptyMap(), NdsMoveTypes.naturalGiftTypes(it, 4)) }
     }
 }

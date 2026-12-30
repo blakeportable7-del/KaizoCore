@@ -1,6 +1,5 @@
 package com.ironmonone.app
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -15,7 +14,7 @@ import kotlin.test.assertTrue
  */
 class NatDexSaveLayoutTest {
     private fun rom(name: String): ByteArray? =
-        File("C:/Users/bepor/IronMonOne/.vendor/roms/$name").takeIf { it.exists() }?.readBytes()
+        Dumps.rom(name)?.readBytes()
             ?: run { println("SKIP: $name missing"); null }
 
     private fun u16(b: ByteArray, i: Int) = (b[i].toInt() and 0xFF) or ((b[i + 1].toInt() and 0xFF) shl 8)

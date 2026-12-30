@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -67,9 +66,6 @@ class MaxDexMapTest {
         assertEquals("Play as your Pokemon could not find its way around this MaxDex build.", Overworld.whyNot(m))
     }
 
-    private val rom: ByteArray? = File(System.getenv("IRONMON_ROMS") ?: "C:/Users/bepor/IronMonOne/.vendor/roms", "firered-maxdex.gba")
-        .takeIf { it.isFile }?.readBytes()
-
     private fun tracker(bytes: ByteArray): GbaTracker {
         val mem = MemoryReader { address, length ->
             val off = (address - 0x08000000L).toInt()
@@ -80,7 +76,7 @@ class MaxDexMapTest {
 
     @Test
     fun `on the MaxDex ROM the tracker reads its names, stats, moves, learnsets, balls and trainers`() {
-        val bytes = rom ?: return println("MaxDexMapTest: firered-maxdex.gba not to hand, ROM checks skipped")
+        val bytes = Dumps.rom("firered-maxdex.gba")?.readBytes() ?: return println("MaxDexMapTest: firered-maxdex.gba not to hand, ROM checks skipped")
         val t = tracker(bytes)
         assertEquals("maxdex", t.nameSet)
         assertEquals("Bulbasaur", t.speciesName(1))

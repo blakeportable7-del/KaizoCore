@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -15,10 +14,9 @@ import kotlin.test.assertTrue
  * map's wild Pokemon with their highest level (Tracker.TrackSafariEncounter).
  */
 class SafariBattleTest {
-    private val frV10 = File("C:/Users/bepor/IronMonOne/.vendor/roms/firered-u-v10.gba")
     private val natDex = listOf(
-        File("C:/Users/bepor/IronMonOne/.vendor/roms/firered-natdex-121.gba") to (0x800 + 0x0),
-        File("C:/Users/bepor/IronMonOne/.vendor/roms/emerald-natdex-121.gba") to (0x860 + 0x2C),
+        "firered-natdex-121.gba" to (0x800 + 0x0),
+        "emerald-natdex-121.gba" to (0x860 + 0x2C),
     )
 
     private class Mem(val rom: ByteArray) {
@@ -76,7 +74,7 @@ class SafariBattleTest {
 
     @Test
     fun `a FireRed Safari Zone battle begins, shows the opponent and keeps it`() {
-        if (!frV10.exists()) { println("SKIP: FireRed v1.0 ROM missing"); return }
+        val frV10 = Dumps.rom("firered-u-v10.gba") ?: run { println("SKIP: FireRed v1.0 ROM missing"); return }
         val mem = Mem(frV10.readBytes())
         val m = GameMap.FIRERED_U_V10
         overworld(mem, m, 147, inZone = true)
@@ -117,7 +115,7 @@ class SafariBattleTest {
 
     @Test
     fun `outside the Safari Zone the same memory is a fake battle`() {
-        if (!frV10.exists()) { println("SKIP: FireRed v1.0 ROM missing"); return }
+        val frV10 = Dumps.rom("firered-u-v10.gba") ?: run { println("SKIP: FireRed v1.0 ROM missing"); return }
         val mem = Mem(frV10.readBytes())
         val m = GameMap.FIRERED_U_V10
         overworld(mem, m, 147, inZone = false)
@@ -134,7 +132,7 @@ class SafariBattleTest {
         // After loading a save inside the Safari Zone every byte reads 0,
         // gBattleOutcome included; the reference's opposingPokemon check is
         // what keeps that from opening a battle.
-        if (!frV10.exists()) { println("SKIP: FireRed v1.0 ROM missing"); return }
+        val frV10 = Dumps.rom("firered-u-v10.gba") ?: run { println("SKIP: FireRed v1.0 ROM missing"); return }
         val mem = Mem(frV10.readBytes())
         val m = GameMap.FIRERED_U_V10
         overworld(mem, m, 147, inZone = true)
@@ -161,10 +159,10 @@ class SafariBattleTest {
 
     @Test
     fun `Nat Dex publishes the Safari flag in its slot table`() {
-        for ((rom, flag) in natDex) {
-            if (!rom.exists()) { println("SKIP: ${rom.name} missing"); continue }
+        for ((name, flag) in natDex) {
+            val rom = Dumps.rom(name) ?: run { println("SKIP: $name missing"); null } ?: continue
             val m = GameMap.resolve(Mem(rom.readBytes()).reader())
-            assertEquals(flag, m.safariModeFlag, rom.name)
+            assertEquals(flag, m.safariModeFlag, name)
         }
     }
 }

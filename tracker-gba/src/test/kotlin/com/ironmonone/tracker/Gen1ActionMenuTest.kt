@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -60,14 +59,12 @@ class Gen1ActionMenuTest {
     /** The cartridges themselves: DisplayBattleMenu writes these bytes to these addresses, in each of the player's dumps. */
     @Test
     fun `each Gen 1 cartridge sets its battle menu up exactly so`() {
-        val dir = File("C:/Users/bepor/IronMonOne/.vendor/roms")
         // ld hl, wTopMenuItemY (0xCC24); ld a, $0E; ld [hli], a; ld a, b; ld [hli], a; inc hl; inc hl; ld a, $01; ld [hli], a
         val head = intArrayOf(0x21, 0x24, 0xCC, 0x3E, 0x0E, 0x22, 0x78, 0x22, 0x23, 0x23, 0x3E, 0x01, 0x22)
         val leftKeys = head + intArrayOf(0x36, 0x11)         // ld [hl], PAD_RIGHT | PAD_A
         val rightKeys = head + intArrayOf(0x3E, 0x21, 0x22)   // ld a, PAD_LEFT | PAD_A; ld [hli], a
         for (name in listOf("red-u.gbc", "blue-u.gbc", "yellow-u.gbc")) {
-            val f = File(dir, name)
-            if (!f.exists()) { println("SKIP: $name missing"); continue }
+            val f = Dumps.rom(name) ?: run { println("SKIP: $name missing"); null } ?: continue
             val b = f.readBytes()
             fun has(p: IntArray) = (0..b.size - p.size).any { i -> p.indices.all { (b[i + it].toInt() and 0xFF) == p[it] } }
             assertTrue(has(leftKeys), "$name: left column")

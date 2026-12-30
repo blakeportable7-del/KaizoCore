@@ -12,8 +12,8 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * The decoder against a REAL dump, when one is present: KAIZOCORE_B2_ROM or KAIZOCORE_HG_ROM if set, else Blake's own
- * dumps in IRONMON_ROMS (C:/Users/bepor/IronMonOne/.vendor/roms by default), where the other real-ROM tests find them.
+ * The decoder against a REAL dump, when one is present: KAIZOCORE_B2_ROM or KAIZOCORE_HG_ROM if set, else the
+ * dumps in IRONMON_ROMS, where the other real-ROM tests find them.
  * Without one the test passes trivially and says so. Writes a sample of species and a montage to a temporary folder,
  * never beside the dumps, so the result can be looked at, not just counted. Android unit tests have no
  * AWT, so the PNGs are written by the small encoder at the bottom.
@@ -66,11 +66,10 @@ class RomSpritesRealDumpTest {
         assertTrue(decoded >= 485, "expected nearly all 493 species to decode, got $decoded (blank $blank)")
     }
 
-    /** [env]'s path when set (it must exist), else [name] in IRONMON_ROMS or the vendored folder, else null. */
+    /** [env]'s path when set (it must exist), else [name] in IRONMON_ROMS, else null. */
     private fun dump(env: String, name: String): File? {
         System.getenv(env)?.let { p -> return File(p).also { assertTrue(it.isFile, p) } }
-        val dir = System.getenv("IRONMON_ROMS")?.let(::File) ?: File("C:/Users/bepor/IronMonOne/.vendor/roms")
-        return File(dir, name).takeIf { it.isFile }
+        return Dumps.rom(name)
     }
 
     /** Minimal PNG: 8-bit RGBA, no filtering, one IDAT. */

@@ -26,11 +26,12 @@ class HnsEngineTest {
         private val assets = HnsEngine.folderAssets(File("src/main/assets"))
         private val presets = File("src/main/assets/presets")
 
-        /** IRONMON_HNS_ROM, else .vendor/hns/hns-kaizo.gba in this checkout or in the main checkout a worktree belongs to. */
+        /** IRONMON_HNS_ROM, IRONMON_HNS, sibling hns of IRONMON_ROMS, else .vendor/hns/hns-kaizo.gba in this checkout or its main checkout. */
         val romFile: File? by lazy {
             val candidates = ArrayList<File>()
-            System.getenv("IRONMON_HNS_ROM")?.let { candidates += File(it) }
-            System.getenv("IRONMON_ROMS")?.let { candidates += File(File(it).parentFile, "hns/hns-kaizo.gba") }
+            System.getenv("IRONMON_HNS_ROM")?.takeIf { it.isNotBlank() }?.let { candidates += File(it) }
+            System.getenv("IRONMON_HNS")?.takeIf { it.isNotBlank() }?.let { candidates += File(it, "hns-kaizo.gba") }
+            System.getenv("IRONMON_ROMS")?.takeIf { it.isNotBlank() }?.let { File(it).absoluteFile.parentFile }?.let { candidates += File(it, "hns/hns-kaizo.gba") }
             var d: File? = File("").absoluteFile
             while (d != null) {
                 candidates += File(d, ".vendor/hns/hns-kaizo.gba")
@@ -46,7 +47,7 @@ class HnsEngineTest {
             val want = com.ironmonone.core.RomKind.HEARTSOUL_KAIZO_206.expectedCrc
             val named = candidates.map { File(it.parentFile, "hns-kaizo-%08X.gba".format(want)) }
             val f = (named + candidates).firstOrNull { it.isFile && java.util.zip.CRC32().apply { update(it.readBytes()) }.value == want }
-            if (f == null && Dumps.required) throw AssertionError("IRONMON_REQUIRE_DUMPS: hns-kaizo.gba is not in .vendor/hns, and the release gate needs it")
+            if (f == null && Dumps.required) throw AssertionError("IRONMON_REQUIRE_DUMPS: hns-kaizo.gba is not in IRONMON_HNS, sibling hns of IRONMON_ROMS, or .vendor/hns, and the release gate needs it")
             f
         }
 

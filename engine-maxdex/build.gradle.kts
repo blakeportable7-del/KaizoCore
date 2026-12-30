@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("java-library")
 }
@@ -54,9 +56,11 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     testLogging { showStandardStreams = true }
-    // The patched test ROM lives outside the build (IRONMON_ROMS, else the vendor folder) and
-    // decides which tests run, so whether it is there is part of the cache key: a result
+    // The patched test ROM lives outside the build (IRONMON_ROMS) and decides which tests run,
+    // so whether it is there (and IRONMON_REQUIRE_DUMPS) is part of the cache key: a result
     // cached without it is never served once it is present.
-    val rom = file((System.getenv("IRONMON_ROMS") ?: "C:/Users/bepor/IronMonOne/.vendor/roms") + "/firered-maxdex.gba")
-    inputs.property("maxdexRom", if (rom.isFile) "${rom.length()}:${rom.lastModified()}" else "absent")
+    val romDir = System.getenv("IRONMON_ROMS")?.takeIf { it.isNotBlank() }
+    val rom = romDir?.let { File(it, "firered-maxdex.gba") }
+    inputs.property("maxdexRom", if (rom != null && rom.isFile) "${rom.length()}:${rom.lastModified()}" else "absent")
+    inputs.property("requireDumps", System.getenv("IRONMON_REQUIRE_DUMPS") == "1")
 }

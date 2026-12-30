@@ -23,8 +23,7 @@ import kotlin.test.assertTrue
  * skipped.
  */
 class RomFormSpritesTest {
-    private val roms = File(System.getenv("IRONMON_ROMS") ?: "C:/Users/bepor/IronMonOne/.vendor/roms")
-    private fun rom(name: String): NDSRom? = File(roms, name).takeIf { it.isFile }?.let { NDSRom(it.absolutePath) }
+    private fun rom(name: String): NDSRom? = Dumps.rom(name)?.let { NDSRom(it.absolutePath) }
     private fun magic(b: ByteArray) = if (b.size >= 4) String(b, 0, 4, Charsets.ISO_8859_1) else ""
     private fun lit(d: RomSprites.Decoded) = d.argb.count { it != 0 }
     private fun shape(d: RomSprites.Decoded) = d.argb.map { it != 0 }
@@ -149,7 +148,7 @@ class RomFormSpritesTest {
 
     @Test
     fun `HeartGold's forms come out of the one archive of otherpoke's kind, Platinum's twelve and Pichu's two`() {
-        val file = File(roms, "heartgold-u.nds").takeIf { it.isFile } ?: run { println("heartgold-u.nds not here; skipped"); return }
+        val file = Dumps.rom("heartgold-u.nds") ?: run { println("heartgold-u.nds not here; skipped"); return }
         val nds = NDSRom(file.absolutePath)
         // Found by the ROM's own file table: of every archive under a/, one holds otherpoke's 261 files.
         val table = fileTable(nds)
@@ -233,7 +232,7 @@ class RomFormSpritesTest {
         for (id in RomFormSprites.PATCHED_PROVEN) {
             val kind = RomKind.allPatched.single { it.id == id }
             val base = RomKind.allV1.single { it.id == kind.baseId }
-            val baseFile = File(roms, "${base.id}.nds").takeIf { it.isFile } ?: run { println("${base.id}.nds not here; ${kind.id} skipped"); null } ?: continue
+            val baseFile = Dumps.rom("${base.id}.nds") ?: run { println("${base.id}.nds not here; ${kind.id} skipped"); null } ?: continue
             val opt = PrepOptions.forKind(base).first { it.out?.id == kind.id }
             val out = File.createTempFile(kind.id, ".nds")
             try {

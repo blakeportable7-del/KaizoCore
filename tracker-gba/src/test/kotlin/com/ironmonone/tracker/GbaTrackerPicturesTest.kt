@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -14,7 +13,6 @@ import kotlin.test.assertTrue
  * here. The pictures themselves are proven in Gen3PicturesRomTest; this proves who gets which.
  */
 class GbaTrackerPicturesTest {
-    private val roms = System.getenv("IRONMON_ROMS")?.let(::File)?.takeIf { it.isDirectory } ?: File("C:/Users/bepor/IronMonOne/.vendor/roms")
     private val map = GameMap.FIRERED_U_V10
 
     /** A party struct (100 bytes) for [pid] and [otId], its substructures in the order the personality picks. */
@@ -36,7 +34,7 @@ class GbaTrackerPicturesTest {
 
     @Test
     fun `the party and a wild opponent carry the game's picture where it is not the plain one`() {
-        val f = Dumps.file(roms, "firered-u-v10.gba") ?: run { println("firered-u-v10.gba not here; skipped"); return }
+        val f = Dumps.rom("firered-u-v10.gba") ?: run { println("firered-u-v10.gba not here; skipped"); return }
         val rom = f.readBytes()
         val unownPid = plainPid(0x01000000) { Gen3Pictures.unownLetter(it) == 5 }   // F
         val deoxysPid = plainPid(0x02000000)

@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -15,12 +14,8 @@ import kotlin.test.assertTrue
  */
 class RouteTest {
 
-    private val cleanRom = File(
-        "C:/Users/bepor/IronMonOne/.vendor/clean-emerald/Pokemon - Emerald Version (USA, Europe).gba"
-    )
-
     private fun tracker(): GbaTracker? {
-        if (!cleanRom.exists()) return null
+        val cleanRom = Dumps.rom("emerald-u.gba") ?: return null
         val rom = cleanRom.readBytes()
         return GbaTracker(MemoryReader { address, length ->
             val off = (address - 0x08000000L).toInt()

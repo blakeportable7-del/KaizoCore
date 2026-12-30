@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -53,8 +52,7 @@ class RepelHallOfFameTest {
     @Test
     fun `Nat Dex uses its base game's map`() {
         for ((name, want) in listOf("firered-natdex-121.gba" to setOf(218), "emerald-natdex-121.gba" to setOf(431))) {
-            val rom = File("C:/Users/bepor/IronMonOne/.vendor/roms/$name")
-            if (!rom.exists()) { println("SKIP: $name missing"); continue }
+            val rom = Dumps.rom(name) ?: run { println("SKIP: $name missing"); null } ?: continue
             val bytes = rom.readBytes()
             val m = GameMap.resolve(MemoryReader { a, n ->
                 val off = (a - 0x08000000L).toInt()

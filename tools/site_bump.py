@@ -38,14 +38,14 @@ import subprocess
 import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-SITE_DEFAULT = 'C:/Users/bepor/willowcreek-v2-deploy.zip/Saturday'
+SITE_DEFAULT = os.environ.get('KAIZOCORE_SITE_DIR', '')
 ORIGIN = 'https://willowcreek.group'
 RELEASES = 'https://github.com/blakeportable7-del/KaizoCore/releases/tag/v'
 APK_LINK = re.compile(r'kaizocore/KaizoCore-([0-9A-Za-z.+-]+)\.apk\?v=([0-9a-f]{8})')
-BUILD_TOOLS = os.environ.get('ANDROID_BUILD_TOOLS', 'C:/Users/bepor/Android/Sdk/build-tools/34.0.0')
 PACKAGE = 'com.ironmonone.app'
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import release_checks as rc  # noqa: E402
+BUILD_TOOLS = rc.BUILD_TOOLS
 
 # The certificate every installed KaizoCore trusts (rc33 audit P1 #3), from tools/release-certs.txt, the one place
 # release.sh, the build and this script read it.
@@ -72,6 +72,8 @@ def names_old(page, old_version, version):
 
 def badging(apk):
     """The APK's package, versionCode and versionName, as aapt2 reads them."""
+    if not BUILD_TOOLS:
+        fail('Android SDK build-tools not found: set ANDROID_HOME or ANDROID_BUILD_TOOLS')
     aapt2 = os.path.join(BUILD_TOOLS, 'aapt2.exe' if os.name == 'nt' else 'aapt2')
     if not os.path.isfile(aapt2):
         fail('aapt2 is not at %s: set ANDROID_BUILD_TOOLS to the SDK build-tools folder' % aapt2)
@@ -116,10 +118,12 @@ def check_apk(package, apk_code, apk_name, signing, gradle_code, version, site_c
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--site', default=SITE_DEFAULT, help='the site source folder (Saturday/)')
+    ap.add_argument('--site', default=SITE_DEFAULT, help='the site source folder (Saturday/), or KAIZOCORE_SITE_DIR')
     ap.add_argument('--dry-run', action='store_true', help='print the plan, write nothing')
     ap.add_argument('--respin', action='store_true', help='allow the versionCode the site already names, for a rebuilt APK')
     a = ap.parse_args()
+    if not a.site or not os.path.isdir(a.site):
+        fail('no site folder at %r: pass --site <path> or set KAIZOCORE_SITE_DIR' % a.site)
 
     gradle = open(os.path.join(ROOT, 'app', 'build.gradle.kts'), encoding='utf-8').read()
     code = int(re.search(r'versionCode = (\d+)', gradle).group(1))
@@ -139,6 +143,9 @@ def main():
         site_code, site_sha = int(current['versionCode']), current.get('sha256')
     except (OSError, ValueError, KeyError, TypeError):
         site_code, site_sha = None, None
+    why = rc.tool_problem(need_zipalign=False)
+    if why:
+        fail(why)
     why = check_apk(package, apk_code, apk_name, rc.read_signing(apk), code, version, site_code, site_sha, sha, a.respin, is_ancestor)
     if why:
         fail(why)
@@ -196,17 +203,17 @@ def main():
         print('dry run: nothing written')
         return
 
-    open(page_path, 'wb').write(page2.encode('utf-8'))
     dest = os.path.join(a.site, 'kaizocore', os.path.basename(apk))
     shutil.copyfile(apk, dest)
     if hashlib.sha256(open(dest, 'rb').read()).hexdigest() != sha:
         fail('the copied APK does not hash to %s' % sha)
-    old_apk = os.path.join(a.site, 'kaizocore', 'KaizoCore-%s.apk' % old_version)
-    if old_version != version and os.path.exists(old_apk):
-        os.remove(old_apk)
+    open(page_path, 'wb').write(page2.encode('utf-8'))
     if add_301:
         open(toml_path, 'wb').write(toml.encode('utf-8'))
     open(os.path.join(a.site, 'kaizocore', 'latest.json'), 'w', encoding='utf-8', newline='\n').write(json.dumps(manifest, indent=2) + '\n')
+    old_apk = os.path.join(a.site, 'kaizocore', 'KaizoCore-%s.apk' % old_version)
+    if old_version != version and os.path.exists(old_apk):
+        os.remove(old_apk)
     print('written. Next, in the same sitting: bash "PX PUSH WCG/build-deploy.sh" && '
           'python redesign-prototype/.release/build_release.py --kaizocore-release (from the WCG repo), then Blake\'s deploy')
 

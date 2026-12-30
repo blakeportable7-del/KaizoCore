@@ -23,8 +23,7 @@ import kotlin.test.assertTrue
  * what was read is written to a temporary folder, so it can be looked at and not only counted.
  */
 class Gen3PicturesRomTest {
-    private val roms = System.getenv("IRONMON_ROMS")?.let(::File)?.takeIf { it.isDirectory } ?: File("C:/Users/bepor/IronMonOne/.vendor/roms")
-    private fun dump(name: String): File? = Dumps.file(roms, name)
+    private fun dump(name: String): File? = Dumps.rom(name)
 
     /** The cartridge alone: 0x08000000 on is the file, everything else unmapped, as the emulator's bridge answers. */
     private fun reader(f: File): MemoryReader {

@@ -2,6 +2,20 @@
 
 Short and plain, one list per release. Newest first.
 
+## rc43 (29 December 2026)
+
+**Runs**
+
+- **Random starters switch in Nuzlocke fair.** A new off-by-default switch under Nuzlocke fair lets you randomize
+  starters using Build Your Own's starter settings without leaving Nuzlocke fair.
+
+**Updates**
+
+- **In-app updates now check GitHub Releases.** Future builds will download directly from the KaizoCore GitHub
+  Releases page when you tap Check now.
+- **New release signing key.** Starting with rc43, Android 9 and newer devices switch smoothly to the new release
+  signing key while keeping all existing runs, saves, and settings. Android 8 devices keep updating as before.
+
 ## rc42 (29 November 2026)
 
 **Fixes**

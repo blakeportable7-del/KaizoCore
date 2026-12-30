@@ -9,3 +9,23 @@ docs/kaizo-audit/patches-and-features.md export-ignore
 # Internal working notes (2026-11-06): not public source.
 README-CLAUDE.md export-ignore
 docs/APK-FOLLOWUPS.md export-ignore
+
+# Keep bash release script on LF line endings across Windows checkouts.
+tools/release.sh text eol=lf
+
+# Internal AI workflow docs, agent configs, and legacy local tool config: stay in KaizoCore-dev, excluded from public snapshots.
+/.mcp.json export-ignore
+/.agents export-ignore
+/.agents/** export-ignore
+/AGENTS.md export-ignore
+/COLDSTART.md export-ignore
+/DISCORD_BACKLOG.md export-ignore
+/GEMINI.md export-ignore
+/HANDOFF.md export-ignore
+/HANDOFF_ARCHIVE.md export-ignore
+/IDEAS.md export-ignore
+/KANBAN.md export-ignore
+/SCOPE.md export-ignore
+/TASKS.md export-ignore
+/VERIFY.md export-ignore
+/docs/memory.md export-ignore

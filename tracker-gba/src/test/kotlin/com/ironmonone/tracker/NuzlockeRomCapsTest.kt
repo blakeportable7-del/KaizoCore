@@ -1,7 +1,6 @@
 package com.ironmonone.tracker
 
 import com.ironmonone.tracker.nuzlocke.LevelCapTable
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -16,16 +15,13 @@ import kotlin.test.assertTrue
  */
 class NuzlockeRomCapsTest {
 
-    private val roms = File("C:/Users/bepor/IronMonOne/.vendor/roms")
-
     private fun reader(rom: ByteArray) = MemoryReader { address, length ->
         val off = (address - 0x08000000L).toInt()
         if (address >= 0x08000000L && off >= 0 && off + length <= rom.size) rom.copyOfRange(off, off + length) else ByteArray(0)
     }
 
     private fun check(file: String, map: GameMap) {
-        val f = File(roms, file)
-        if (!f.exists()) { println("SKIP: $file is not on this machine"); return }
+        val f = Dumps.rom(file) ?: run { println("SKIP: $file is not on this machine"); return }
         val t = GbaTracker(reader(f.readBytes()), map)
         val rom = assertNotNull(t.levelCaps(), "${map.name}: no caps table")
         assertTrue(rom.fromRom, "${map.name}: some boss's team could not be read: " + rom.bosses.filter { !it.fromRom }.map { it.key })

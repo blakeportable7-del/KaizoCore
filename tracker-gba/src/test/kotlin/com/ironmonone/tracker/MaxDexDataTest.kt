@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -67,12 +66,10 @@ class MaxDexDataTest {
         }
     }
 
-    private val rom: File? = File(System.getenv("IRONMON_ROMS") ?: "C:/Users/bepor/IronMonOne/.vendor/roms", "firered-maxdex.gba").takeIf { it.isFile }
-
     /** The ROM's own tables (Game Freak header 0x144, 0x148, 0x1C0), names cut to their fixed lengths. */
     @Test
     fun `the lists name what the MaxDex ROM names, id for id`() {
-        val bytes = rom?.readBytes() ?: return println("MaxDexDataTest: firered-maxdex.gba not to hand, ROM check skipped")
+        val bytes = Dumps.rom("firered-maxdex.gba")?.readBytes() ?: return println("MaxDexDataTest: firered-maxdex.gba not to hand, ROM check skipped")
         fun u32(o: Int) = (bytes[o].toLong() and 255) or ((bytes[o + 1].toLong() and 255) shl 8) or ((bytes[o + 2].toLong() and 255) shl 16) or ((bytes[o + 3].toLong() and 255) shl 24)
         fun romName(table: Long, stride: Int, id: Int): String {
             val at = (table - 0x08000000L).toInt() + id * stride

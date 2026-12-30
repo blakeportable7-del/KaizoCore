@@ -15,12 +15,10 @@ import static org.junit.jupiter.api.Assertions.*;
 public class NatDexEngineTest {
 
     private static final String NATDEX_KAIZO =
-        "C:\\PokemonIronmon\\EmeraldNatDex\\Tracker\\Ironmon-Tracker\\extensions\\natdex" +
-        "\\rnqs_files\\RSE NatDex v1.2 Kaizo.rnqs";
+        "../app/src/main/assets/presets/RSE NatDex v1.2 Kaizo.rnqs";
 
     private static final String VANILLA_KAIZO =
-        "C:\\PokemonIronmon\\EmeraldNatDex\\Tracker\\Ironmon-Tracker\\ironmon_tracker" +
-        "\\RandomizerSettings\\RSE Kaizo.rnqs";
+        "../app/src/main/assets/presets/RSE Kaizo.rnqs";
 
     @Test
     void engineIsTheNatDex121Release() {

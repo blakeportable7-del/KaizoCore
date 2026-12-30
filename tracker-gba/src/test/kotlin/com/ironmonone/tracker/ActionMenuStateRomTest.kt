@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -15,11 +14,8 @@ import kotlin.test.assertTrue
  * The ROMs are the player's own dumps in .vendor/roms; a missing one is skipped, as in FireRedNatDexTest.
  */
 class ActionMenuStateRomTest {
-    private val dir = File("C:/Users/bepor/IronMonOne/.vendor/roms")
-
     private fun rom(name: String): Pair<ByteArray, GameMap>? {
-        val f = File(dir, name)
-        if (!f.exists()) { println("SKIP: $name missing"); return null }
+        val f = Dumps.rom(name) ?: run { println("SKIP: $name missing"); return null }
         val bytes = f.readBytes()
         val mem = MemoryReader { address, length ->
             val off = (address - 0x08000000L).toInt()

@@ -28,24 +28,34 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public class FullRandomizeTest {
 
-    private static final String ROMS = "C:/Users/bepor/IronMonOne/.vendor/roms/";
     private static final String PRESETS = "../app/src/main/assets/presets/";
+
+    private static File rom(String name) {
+        String dir = System.getenv("IRONMON_ROMS");
+        File f = (dir != null && !dir.trim().isEmpty()) ? new File(dir, name) : null;
+        if ((f == null || !f.isFile()) && "1".equals(System.getenv("IRONMON_REQUIRE_DUMPS"))) {
+            fail("IRONMON_REQUIRE_DUMPS: " + name + " is not in IRONMON_ROMS (" + dir + ")");
+        }
+        return f != null && f.isFile() ? f : null;
+    }
 
     @Test
     void randomizesBlakesEmeraldDeterministically() throws Exception {
-        randomizesDeterministically(ROMS + "emerald-natdex-122.gba", 0x7B4291C4L, PRESETS + "RSE NatDex v1.2 Kaizo.rnqs");
+        randomizesDeterministically("emerald-natdex-122.gba", 0x7B4291C4L, PRESETS + "RSE NatDex v1.2 Kaizo.rnqs");
     }
 
     @Test
     void randomizesBlakesFireRedDeterministically() throws Exception {
-        randomizesDeterministically(ROMS + "firered-natdex-122.gba", 0x34AAFED7L, PRESETS + "FRLG NatDex v1.2 Kaizo.rnqs");
+        randomizesDeterministically("firered-natdex-122.gba", 0x34AAFED7L, PRESETS + "FRLG NatDex v1.2 Kaizo.rnqs");
     }
 
-    private static void randomizesDeterministically(String rom, long expectedCrc, String rnqs) throws Exception {
-        Assumptions.assumeTrue(new File(rom).exists(), "prepared Nat. Dex 1.2.2 game not present");
+    private static void randomizesDeterministically(String romName, long expectedCrc, String rnqs) throws Exception {
+        File romFile = rom(romName);
+        Assumptions.assumeTrue(romFile != null, "prepared Nat. Dex 1.2.2 game not present");
+        String rom = romFile.getAbsolutePath();
         assertTrue(new File(rnqs).exists(), "bundled Nat. Dex Kaizo preset missing: " + rnqs);
 
-        long sourceCrc = crc(new File(rom));
+        long sourceCrc = crc(romFile);
         assertEquals(expectedCrc, sourceCrc, "source must be the verified Nat. Dex 1.2.2 ROM");
 
         File outA = Files.createTempFile("imone_a", ".gba").toFile();

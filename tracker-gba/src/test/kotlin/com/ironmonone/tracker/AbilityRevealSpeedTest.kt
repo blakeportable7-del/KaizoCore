@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -21,10 +20,9 @@ import kotlin.test.fail
  */
 class AbilityRevealSpeedTest {
 
-    private val roms: File = Dumps.romsDir() ?: File("C:/Users/bepor/IronMonOne/.vendor/roms")
     /** The two Emeralds are played many times and kept; the rest are read once each. */
     private fun rom(name: String): ByteArray? =
-        if (name in KEPT) romCache.getOrPut(name) { Dumps.file(roms, name)?.readBytes() } else Dumps.file(roms, name)?.readBytes()
+        if (name in KEPT) romCache.getOrPut(name) { Dumps.rom(name)?.readBytes() } else Dumps.rom(name)?.readBytes()
 
     private data class Mon(val species: Int, val abilitySlot: Int = 0, val liveAbility: Int = 0, val level: Int = 5, val hp: Int = 20)
 

@@ -7,4 +7,4 @@
 players c2954523b48a0b59e96e56cdd35cb8048469245f78a50a6e797c0a06a8608b07
 # release: Blake's release key, written here by `python tools/sign_release.py --setup` once he has made it. While it is
 # empty, a release is signed with the debug key alone, exactly as before.
-release
+release 40f19cb410e666feab756759ab90dea3dd518f28418cd916d6f0a999f3cb9db5

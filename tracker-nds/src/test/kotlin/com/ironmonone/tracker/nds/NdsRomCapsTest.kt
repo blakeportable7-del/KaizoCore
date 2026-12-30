@@ -23,8 +23,6 @@ import kotlin.test.assertTrue
  */
 class NdsRomCapsTest {
 
-    private val roms: File = System.getenv("IRONMON_ROMS")?.let(::File)?.takeIf { it.isDirectory } ?: File("C:/Users/bepor/IronMonOne/.vendor/roms")
-
     /** An NDS ROM read in place: the file name table and file allocation table are loaded, a file is read when asked for. */
     private class Rom(file: File) : AutoCloseable {
         private val raf = RandomAccessFile(file, "r")
@@ -131,7 +129,7 @@ class NdsRomCapsTest {
     }
 
     private fun check(file: String, code: String, system: NuzlockeSystem, game: String, top: (Rom) -> Map<Int, Int>) {
-        val f = Dumps.file(roms, file)
+        val f = Dumps.rom(file)
         if (f == null) { println("SKIP: $file is not on this machine"); return }
         Rom(f).use { rom ->
             assertEquals(code, rom.code, "$file is the game it says")
@@ -164,7 +162,7 @@ class NdsRomCapsTest {
 
     @Test
     fun `the trainer ids the tracker treats as the lab and the final fight are the ones the ROM holds`() {
-        val f = Dumps.file(roms, "platinum-u.nds")
+        val f = Dumps.rom("platinum-u.nds")
         if (f == null) { println("SKIP: platinum-u.nds is not on this machine"); return }
         Rom(f).use { rom ->
             val levels = gen4Top(rom, 2)

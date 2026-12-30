@@ -16,10 +16,7 @@ import kotlin.test.assertFalse
  */
 class SettingsReflectorTest {
 
-    private val kaizo = File(
-        "C:\\PokemonIronmon\\EmeraldNatDex\\Tracker\\Ironmon-Tracker\\extensions\\natdex" +
-            "\\rnqs_files\\RSE NatDex v1.2 Kaizo.rnqs"
-    )
+    private val kaizo = File("../app/src/main/assets/presets/RSE NatDex v1.2 Kaizo.rnqs")
 
     @Test
     fun `enumerates a real editor surface`() {

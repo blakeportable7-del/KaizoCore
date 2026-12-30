@@ -87,12 +87,11 @@ class FavoritesInPlayTest {
         assertNotEquals(streamBefore, stream.pictures().map { it?.toList() }, "the stream's pictures follow")
     }
 
-    // The ball line on the real FireRed, where the vendored ROM is present.
-    private val fireRed = File("C:/Users/bepor/IronMonOne/.vendor/roms/firered-u-v10.gba")
+    // The ball line on the real FireRed, when IRONMON_ROMS has it.
 
     @Test
     fun `a save mid-run changes the ball line in the lab`() {
-        if (!fireRed.exists()) { println("SKIP: FireRed v1.0 missing"); return }
+        val fireRed = Dumps.rom("firered-u-v10.gba") ?: run { println("SKIP: FireRed v1.0 missing"); return }
         val bytes = fireRed.readBytes()
         val mem = MemoryReader { address, length ->
             val off = (address - 0x08000000L).toInt()

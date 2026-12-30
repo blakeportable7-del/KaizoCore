@@ -21,12 +21,10 @@ import kotlin.test.assertTrue
  * where HeartGold keeps it; and the randomizer (ZX, the engine this kind goes to) randomizes it with HGSS Kaizo.
  */
 class IronmonHgssTest {
-    private val roms = System.getenv("IRONMON_ROMS")?.let(::File)?.takeIf { it.isDirectory } ?: File("C:/Users/bepor/IronMonOne/.vendor/roms")
-
     @Test
     fun `the patch builds the pinned kind, the tracker and the sprites see HeartGold, and ZX randomizes it with HGSS Kaizo`() {
-        val rom = File(roms, "heartgold-u.nds").takeIf { it.isFile }
-            ?: return println("IronmonHgssTest skipped: no heartgold-u.nds in $roms")
+        val rom = Dumps.rom("heartgold-u.nds")
+            ?: return println("IronmonHgssTest skipped: no heartgold-u.nds in IRONMON_ROMS")
         assertTrue(RomIdentity.identify(rom).let { it.exact && it.kind == RomKind.HEARTGOLD_U }, "the dump is the pinned HeartGold")
         val opt = PrepOptions.forKind(RomKind.HEARTGOLD_U).first { it.out?.id == RomKind.HEARTGOLD_IRONMON.id }
         val built = File.createTempFile("ironmonhgss", ".nds")

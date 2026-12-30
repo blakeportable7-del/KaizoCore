@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -18,12 +17,8 @@ import kotlin.test.assertTrue
  */
 class NatDexResolveTest {
 
-    private val rom = File(
-        "C:/Users/bepor/IronMonOne/.vendor/roms/emerald-natdex-121.gba"
-    )
-
     private fun tracker(): GbaTracker? {
-        if (!rom.exists()) return null
+        val rom = Dumps.rom("emerald-natdex-121.gba") ?: return null
         val bytes = rom.readBytes()
         val mem = MemoryReader { address, length ->
             val off = (address - 0x08000000L).toInt()

@@ -290,15 +290,20 @@ class RomIdentityTest {
     }
 
     /**
-     * MaxDex 1.0 is a known build: Blake's FireRed 1.1 patched with Trip's MaxDex.bps is identified by its checksum,
-     * exactly, though its header is still FireRed 1.1's. Read from IRONMON_ROMS (firered-maxdex.gba) or the vendor
-     * folder; skipped without it.
+     * MaxDex 1.0 is a known build: FireRed 1.1 patched with Trip's MaxDex.bps is identified by its checksum,
+     * exactly, though its header is still FireRed 1.1's. Read from IRONMON_ROMS (firered-maxdex.gba);
+     * skipped without it (or fails under IRONMON_REQUIRE_DUMPS=1).
      */
     @Test
     fun `the MaxDex build is identified exactly, by its checksum`() {
-        val dir = System.getenv("IRONMON_ROMS") ?: "C:/Users/bepor/IronMonOne/.vendor/roms"
-        val f = java.io.File(dir, "firered-maxdex.gba")
-        if (!f.isFile) return println("skipped: firered-maxdex.gba not to hand")
+        val dir = System.getenv("IRONMON_ROMS")?.takeIf { it.isNotBlank() }
+        val f = dir?.let { java.io.File(it, "firered-maxdex.gba") }?.takeIf { it.isFile }
+        if (f == null) {
+            if (System.getenv("IRONMON_REQUIRE_DUMPS") == "1") {
+                throw AssertionError("IRONMON_REQUIRE_DUMPS: firered-maxdex.gba is not in IRONMON_ROMS ($dir)")
+            }
+            return println("skipped: firered-maxdex.gba not to hand")
+        }
         val id = RomIdentity.identify(f)
         assertEquals(RomKind.FIRERED_MAXDEX_10, id.kind)
         assertEquals(0x28C12926L, id.crc)

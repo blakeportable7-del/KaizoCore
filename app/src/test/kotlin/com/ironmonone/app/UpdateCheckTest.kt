@@ -38,17 +38,17 @@ class UpdateCheckTest {
 
     private fun q(s: String) = "\"" + s + "\""
 
-    /** The manifest as the site serves it, one raw JSON value per key, so a test changes or drops exactly one. */
+    /** The manifest as GitHub Releases serves it, one raw JSON value per key, so a test changes or drops exactly one. */
     private val base = linkedMapOf(
         "app" to q("KaizoCore"),
         "versionCode" to "39",
         "version" to q("1.0.0-rc30"),
         "published" to q("2026-09-29"),
-        "apk" to q("https://willowcreek.group/kaizocore/KaizoCore-1.0.0-rc30.apk?v=3800ad62"),
+        "apk" to q("https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk"),
         "bytes" to "120385434",
         "sha256" to q("3800ad62cad6c21a87da5dedd663f1e8e9b716bf20076aa8ce9e1b7a8fe9cc7e"),
         "notes" to q("https://github.com/blakeportable7-del/KaizoCore/releases/tag/v1.0.0-rc30"),
-        "page" to q("https://willowcreek.group/kaizocore"),
+        "page" to q("https://github.com/blakeportable7-del/KaizoCore/releases/latest"),
     )
 
     /** [base] with the given keys replaced (or dropped, for a null), as text. */
@@ -80,21 +80,22 @@ class UpdateCheckTest {
 
     // --------------------------------------------------------------- parse
     @Test
-    fun `the manifest the site serves parses to the right fields`() {
+    fun `the manifest GitHub serves parses to the right fields`() {
         val m = UpdateCheck.parse(json())
         assertEquals(
             UpdateCheck.Manifest(
                 versionCode = 39L,
                 version = "1.0.0-rc30",
-                apk = "https://willowcreek.group/kaizocore/KaizoCore-1.0.0-rc30.apk?v=3800ad62",
+                apk = "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk",
                 bytes = 120385434L,
                 sha256 = "3800ad62cad6c21a87da5dedd663f1e8e9b716bf20076aa8ce9e1b7a8fe9cc7e",
                 notes = "https://github.com/blakeportable7-del/KaizoCore/releases/tag/v1.0.0-rc30",
-                page = "https://willowcreek.group/kaizocore",
+                page = "https://github.com/blakeportable7-del/KaizoCore/releases/latest",
             ),
             m,
         )
-        assertEquals("https://willowcreek.group/kaizocore/latest.json", UpdateCheck.URL)
+        assertEquals("https://github.com/blakeportable7-del/KaizoCore/releases/latest/download/latest.json", UpdateCheck.URL)
+        assertEquals("https://github.com/blakeportable7-del/KaizoCore/releases/download/", UpdateCheck.APK_PREFIX)
     }
 
     @Test
@@ -115,7 +116,7 @@ class UpdateCheckTest {
         )
         assertEquals(want, UpdateCheck.parse(extra))
         // Escaped slashes, as some serialisers write URLs, and a unicode escape for a hyphen.
-        val slashed = "https://willowcreek.group/kaizocore/KaizoCore-1.0.0-rc30.apk?v=3800ad62".replace("/", "$BS/")
+        val slashed = "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk".replace("/", "$BS/")
         assertEquals(want, parsed("apk" to q(slashed), "version" to q("1.0.0" + BS + "u002drc30")))
     }
 
@@ -150,33 +151,45 @@ class UpdateCheckTest {
     }
 
     @Test
-    fun `an apk that is not on our own site is refused`() {
-        val good = "https://willowcreek.group/kaizocore/KaizoCore-1.0.0-rc30.apk"
+    fun `an apk that is not this project's GitHub release asset is refused`() {
+        val good = "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk"
         assertNotNull(parsed("apk" to q(good)), "control")
         for (apk in listOf(
-            "https://evil.example/kaizocore/KaizoCore-1.0.0-rc30.apk",
-            "http://willowcreek.group/kaizocore/KaizoCore-1.0.0-rc30.apk",
-            "https://willowcreek.group.evil.example/kaizocore/KaizoCore-1.0.0-rc30.apk",
-            "https://willowcreek.group@evil.example/kaizocore/KaizoCore-1.0.0-rc30.apk",
-            "https://evil.example/https://willowcreek.group/kaizocore/x.apk",
-            "https://www.willowcreek.group/kaizocore/KaizoCore-1.0.0-rc30.apk",
-            "https://willowcreek.group/other/KaizoCore-1.0.0-rc30.apk",
-            "https://willowcreek.group/kaizocore",
-            "https://willowcreek.group/",
-            "//willowcreek.group/kaizocore/KaizoCore-1.0.0-rc30.apk",
-            "HTTPS://willowcreek.group/kaizocore/KaizoCore-1.0.0-rc30.apk",
-            "ftp://willowcreek.group/kaizocore/KaizoCore-1.0.0-rc30.apk",
+            "https://willowcreek.group/kaizocore/KaizoCore-1.0.0-rc30.apk",
+            "https://evil.example/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk",
+            "http://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk",
+            "https://github.com.evil.example/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk",
+            "https://github.com@evil.example/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk",
+            "https://evil.example/https://github.com/blakeportable7-del/KaizoCore/releases/download/v1/x.apk",
+            "https://github.com/someone-else/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk",
+            "https://github.com/blakeportable7-del/KaizoCore-mirror/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/latest/download/KaizoCore-1.0.0-rc30.apk",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/?x=1",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/.apk",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/notes.txt",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1/extra/KaizoCore.apk",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/../../../../someone/repo/releases/download/v1/x.apk",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/./v1/x.apk",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/%2e%2e/%2E%2E/someone/x.apk",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1%2f..%2f..%2fx.apk",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1%5c..%5cx.apk",
+            "//github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk",
+            "HTTPS://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk",
+            "ftp://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk",
             "javascript:alert(1)",
-            "intent://willowcreek.group/kaizocore/x#Intent;scheme=https;end",
+            "intent://github.com/blakeportable7-del/KaizoCore/releases/download/v1/x.apk#Intent;scheme=https;end",
             "market://details?id=com.ironmonone.app",
-            "/kaizocore/KaizoCore-1.0.0-rc30.apk",
+            "/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc30/KaizoCore-1.0.0-rc30.apk",
             "KaizoCore-1.0.0-rc30.apk",
             "",
         )) refused("apk $apk", "apk" to q(apk))
         // One clean token: whitespace, a control character or a backslash could be read differently by a browser.
         for (bad in listOf(
             "$good x", "$good ", "$good${BS}n", "$good${BS}t", "$good${BS}r", "$good${BS}u0000", "$good${BS}u007f", "$good${BS}u0020",
-            "https://willowcreek.group/kaizocore/${BS}${BS}evil.example",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1/${BS}${BS}evil.example.apk",
         )) assertNull(parsed("apk" to q(bad)), "apk with a stray character: $bad")
         refused("apk that is not a string", "apk" to "5")
         refused("apk that is null", "apk" to "null")
@@ -258,37 +271,39 @@ class UpdateCheckTest {
         val want = UpdateCheck.parse(json())!!
         // The unchanged ones are kept.
         assertEquals("https://github.com/blakeportable7-del/KaizoCore/releases/tag/v1.0.0-rc30", want.notes)
-        assertEquals("https://willowcreek.group/kaizocore", want.page)
-        // Our own site is fine for notes too.
+        assertEquals("https://github.com/blakeportable7-del/KaizoCore/releases/latest", want.page)
+        // Both the GitHub repository and willowcreek.group are accepted for notes and page.
         assertEquals("https://willowcreek.group/kaizocore/notes", parsed("notes" to q("https://willowcreek.group/kaizocore/notes"))!!.notes)
-        assertEquals("https://willowcreek.group/", parsed("page" to q("https://willowcreek.group/"))!!.page)
+        assertEquals("https://willowcreek.group/kaizocore", parsed("page" to q("https://willowcreek.group/kaizocore"))!!.page)
+        assertEquals("https://github.com/blakeportable7-del/KaizoCore/releases", parsed("page" to q("https://github.com/blakeportable7-del/KaizoCore/releases"))!!.page)
 
-        for (url in listOf(
+        val badUrls = listOf(
             "https://evil.example/blakeportable7-del/KaizoCore/releases",
             "https://github.com/someone-else/KaizoCore/releases",
             "https://github.com/blakeportable7-del/KaizoCore-fake/releases",
             "https://github.com/blakeportable7-del/KaizoCore",
+            "https://github.com/blakeportable7-del/KaizoCore/../../someone-else/repo",
+            "https://github.com/blakeportable7-del/KaizoCore/%2e%2e/%2e%2e/someone-else/repo",
+            "https://github.com/blakeportable7-del/KaizoCore/%2f..%2fother",
+            "https://github.com/blakeportable7-del/KaizoCore/%5c..%5cother",
             "https://github.com.evil.example/blakeportable7-del/KaizoCore/releases",
             "https://github.com@evil.example/blakeportable7-del/KaizoCore/releases",
             "http://github.com/blakeportable7-del/KaizoCore/releases",
             "http://willowcreek.group/kaizocore",
+            "https://willowcreek.group.evil.example/",
+            "https://willowcreek.group",
             "javascript:alert(1)", "",
             "https://github.com/blakeportable7-del/KaizoCore/releases x",
-        )) {
+        )
+        for (url in badUrls) {
             val m = parsed("notes" to q(url))
             assertNotNull(m, "the manifest stands with notes $url")
             assertNull(m.notes, "notes $url")
             assertEquals(want.copy(notes = null), m)
-        }
-        for (url in listOf(
-            "https://evil.example/kaizocore", "http://willowcreek.group/kaizocore", "https://willowcreek.group.evil.example/",
-            "https://willowcreek.group", "https://github.com/blakeportable7-del/KaizoCore/releases", "javascript:alert(1)", "",
-            "https://willowcreek.group/kaizocore x",
-        )) {
-            val m = parsed("page" to q(url))
-            assertNotNull(m, "the manifest stands with page $url")
-            assertNull(m.page, "page $url")
-            assertEquals(want.copy(page = null), m)
+            val mp = parsed("page" to q(url))
+            assertNotNull(mp, "the manifest stands with page $url")
+            assertNull(mp.page, "page $url")
+            assertEquals(want.copy(page = null), mp)
         }
         // Not a string at all: dropped the same way.
         assertNull(parsed("notes" to "5")!!.notes)
@@ -322,7 +337,7 @@ class UpdateCheckTest {
             text + " x", text + text, text + "{}", "x" + text,
             "<html><head><title>Sign in to the network</title></head><body>Log in</body></html>",
             "HTTP/1.1 200 OK", "PK" + nul + nul, nul.toString(), nul.toString().repeat(500),
-            "{\"app\":\"KaizoCore\",\"versionCode\":39,\"version\":\"1.0.0\",\"apk\":\"https://willowcreek.group/kaizocore/x.apk\",\"bytes\":1,\"sha256\":\"",
+            "{\"app\":\"KaizoCore\",\"versionCode\":39,\"version\":\"1.0.0\",\"apk\":\"https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0/x.apk\",\"bytes\":1,\"sha256\":\"",
             "{".repeat(50_000), "[".repeat(50_000), "{\"a\":".repeat(50_000), "\"".repeat(50_000), "x".repeat(1_000_000),
             json("deep" to "[".repeat(50_000)), json("deep" to "[".repeat(50_000) + "]".repeat(50_000)),
             json("deep" to "{\"a\":".repeat(20_000) + "1" + "}".repeat(20_000)),
@@ -673,16 +688,170 @@ class UpdateCheckTest {
     }
 
     @Test
-    fun `fetch does not follow a redirect`() {
+    fun `fetch does not follow an unallowed redirect`() {
         val hits = AtomicInteger()
         serve(
             route(PATH) { w -> w.reply(302, ByteArray(0), extra = listOf("Location" to "/kaizocore/moved.json")) },
             route("/kaizocore/moved.json") { w -> hits.incrementAndGet(); w.reply(200, json().toByteArray()) },
         ) { host ->
             assertNull(UpdateCheck.fetch(host + PATH))
-            assertEquals(0, hits.get(), "the card says the question goes to one place; a redirect must not send it on")
+            assertEquals(0, hits.get(), "an unallowed redirect must not be followed")
             // And the target itself is fine when asked directly, so the null above is the redirect's doing.
             assertNotNull(UpdateCheck.fetch(host + "/kaizocore/moved.json"))
+        }
+    }
+
+    @Test
+    fun `manifest redirects allow only GitHub Releases latest to tagged latest json to GitHub asset hosts`() {
+        val r = UpdateCheck.Redirects.KAIZOCORE
+        val latest = "https://github.com/blakeportable7-del/KaizoCore/releases/latest/download/latest.json"
+        val tagged = "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc43/latest.json"
+        val asset = "https://release-assets.githubusercontent.com/github-production-release-asset/1359426863/76cbb604" +
+            "?sp=r&sv=2018-11-09&rsct=application%2Foctet-stream&sig=abc%2Bdef%3D"
+        val older = "https://objects.githubusercontent.com/github-production-release-asset-2e65be/1359426863/123456" +
+            "?X-Amz-Credential=x%2F20261216%2Fus-east-1%2Fs3%2Faws4_request"
+
+        assertTrue(r.mayFollow(latest, tagged))
+        assertTrue(r.mayFollow(tagged, asset))
+        assertTrue(r.mayFollow(tagged, older))
+        assertTrue(r.mayFollow(latest, asset), "direct one-hop redirect to asset host is allowed")
+        assertTrue(r.mayFollow(latest, older))
+
+        for (bad in listOf(
+            latest,
+            "https://github.com/blakeportable7-del/KaizoCore/releases",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc43/other.json",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc43/sub/latest.json",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/latest.json",
+            "https://github.com/someone/KaizoCore/releases/download/v1.0.0-rc43/latest.json",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/../../../../someone/repo/releases/download/v1/latest.json",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/%2e%2e/someone/latest.json",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1%2f..%2flatest.json",
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1%5c..%5clatest.json",
+            "http://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc43/latest.json",
+            "https://willowcreek.group/kaizocore/latest.json",
+            "https://evil.example/latest.json",
+        )) assertFalse(r.mayFollow(latest, bad), "from latest: $bad")
+
+        for (bad in listOf(
+            tagged,
+            "https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc44/latest.json",
+            "https://evil.githubusercontent.com/github-production-release-asset/1/2",
+            "https://release-assets.githubusercontent.com/other/1/2",
+            "https://release-assets.githubusercontent.com.evil.example/github-production-release-asset/1/2",
+            "https://objects.githubusercontent.com/github-production-repository-file-7b20d/1/2",
+            "http://release-assets.githubusercontent.com/github-production-release-asset/1/2",
+            "https://release-assets.githubusercontent.com/github-production-release-asset/../other/1",
+        )) assertFalse(r.mayFollow(tagged, bad), "from tagged: $bad")
+
+        assertFalse(r.mayFollow(asset, asset), "nothing past asset host")
+        assertFalse(r.mayFollow("https://github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc43/other.json", asset), "non-manifest on hop 2")
+        assertFalse(r.mayFollow("https://github.com/blakeportable7-del/KaizoCore/releases/download/../../../../evil/x/latest.json", asset), "tainted from")
+        assertFalse(r.mayFollow("https://example.com/latest.json", tagged), "unknown origin")
+    }
+
+    @Test
+    fun `fetch follows bounded GitHub redirects, keeps headers clean on every hop, and shares timeout budget`() {
+        val latestPath = "/github.com/blakeportable7-del/KaizoCore/releases/latest/download/latest.json"
+        val taggedPath = "/github.com/blakeportable7-del/KaizoCore/releases/download/v1.0.0-rc43/latest.json"
+        val assetPath = "/release-assets/github-production-release-asset/1359426863/manifest"
+        fun standIns(ghHost: String, assetHost: String = ghHost) = UpdateCheck.Redirects(
+            latest = ghHost + latestPath,
+            releases = "$ghHost/github.com/blakeportable7-del/KaizoCore/releases/download/",
+            assets = listOf("$assetHost/release-assets/github-production-release-asset/"),
+        )
+        val allowedHeaders = setOf("host", "user-agent", "accept", "cache-control", "pragma", "connection", "accept-encoding")
+
+        // 2-hop cross-origin redirect: relative Location + Set-Cookie on hop 1, absolute cross-origin URL + query on hop 2.
+        val asked = Collections.synchronizedList(ArrayList<Request>())
+        serve(
+            route(assetPath) { w -> asked += w.request; w.reply(200, json().toByteArray()) },
+        ) { assetHost ->
+            serve(
+                route(latestPath) { w ->
+                    asked += w.request
+                    w.reply(302, ByteArray(0), "text/plain", listOf("Location" to taggedPath, "Set-Cookie" to "_gh_sess=secret; Path=/; HttpOnly"))
+                },
+                route(taggedPath) { w ->
+                    asked += w.request
+                    w.reply(302, ByteArray(0), "text/plain", listOf("Location" to "$assetHost$assetPath?rsct=application%2Foctet-stream&sig=abc"))
+                },
+            ) { ghHost ->
+                assertEquals(UpdateCheck.parse(json()), UpdateCheck.fetch(ghHost + latestPath, redirects = standIns(ghHost, assetHost)))
+                assertEquals(listOf(latestPath, taggedPath, assetPath), asked.map { it.target.substringBefore('?') })
+                for (req in asked) {
+                    assertEquals("KaizoCore", req.header("User-Agent"))
+                    assertEquals("application/json", req.header("Accept"))
+                    assertEquals("no-cache", req.header("Cache-Control"))
+                    val names = req.headers.map { it.first.lowercase() }
+                    assertTrue(names.all { it in allowedHeaders }, "unexpected headers on ${req.target}: ${names - allowedHeaders}")
+                    assertFalse("cookie" in names, "Set-Cookie from hop 1 must not be echoed")
+                    assertEquals(names.size, names.toSet().size, "no header twice on ${req.target}")
+                }
+            }
+        }
+
+        // 1-hop direct redirect to asset host works across standard redirect codes (301, 303, 307, 308).
+        for (code in listOf(301, 303, 307, 308)) {
+            serve(
+                route(latestPath) { w -> w.reply(code, ByteArray(0), "text/plain", listOf("Location" to assetPath)) },
+                route(assetPath) { w -> w.reply(200, json().toByteArray()) },
+            ) { host ->
+                assertEquals(UpdateCheck.parse(json()), UpdateCheck.fetch(host + latestPath, redirects = standIns(host)), "HTTP $code")
+            }
+        }
+
+        // Disallowed hop-2 targets (after an allowed hop 1), 3rd hop, missing/blank Location, 304, oversized/foreign body after redirect.
+        val forbidden = AtomicInteger()
+        serve(
+            route(latestPath) { w -> w.reply(302, ByteArray(0), "text/plain", listOf("Location" to taggedPath)) },
+            route(taggedPath) { w -> w.reply(302, ByteArray(0), "text/plain", listOf("Location" to "/evil/latest.json")) },
+            route("/evil/latest.json") { w -> forbidden.incrementAndGet(); w.reply(200, json().toByteArray()) },
+        ) { host ->
+            assertNull(UpdateCheck.fetch(host + latestPath, redirects = standIns(host)), "disallowed hop-2 target refused")
+            assertEquals(0, forbidden.get())
+        }
+        serve(
+            route(latestPath) { w -> w.reply(302, ByteArray(0), "text/plain", listOf("Location" to taggedPath)) },
+            route(taggedPath) { w -> w.reply(302, ByteArray(0), "text/plain", listOf("Location" to assetPath)) },
+            route(assetPath) { w -> w.reply(302, ByteArray(0), "text/plain", listOf("Location" to "$assetPath/extra")) },
+            route("$assetPath/extra") { w -> forbidden.incrementAndGet(); w.reply(200, json().toByteArray()) },
+        ) { host ->
+            assertNull(UpdateCheck.fetch(host + latestPath, redirects = standIns(host)), "third hop refused")
+            assertEquals(0, forbidden.get())
+        }
+        for (extra in listOf(emptyList(), listOf("Location" to "   "))) {
+            serve(route(latestPath) { w -> w.reply(302, ByteArray(0), "text/plain", extra) }) { host ->
+                assertNull(UpdateCheck.fetch(host + latestPath, redirects = standIns(host)), "empty location $extra")
+            }
+        }
+        serve(route(latestPath) { w -> w.reply(304, ByteArray(0), "text/plain", listOf("Location" to taggedPath)) }) { host ->
+            assertNull(UpdateCheck.fetch(host + latestPath, redirects = standIns(host)), "304 is not a redirect")
+        }
+        serve(
+            route(latestPath) { w -> w.reply(302, ByteArray(0), "text/plain", listOf("Location" to assetPath)) },
+            route(assetPath) { w -> w.reply(200, json("apk" to q("https://evil.example/x.apk")).toByteArray()) },
+        ) { host ->
+            assertNull(UpdateCheck.fetch(host + latestPath, redirects = standIns(host)), "foreign apk after redirect refused")
+        }
+        serve(
+            route(latestPath) { w -> w.reply(302, ByteArray(0), "text/plain", listOf("Location" to assetPath)) },
+            route(assetPath) { w -> w.reply(200, ByteArray(UpdateCheck.MAX_BODY + 1) { ' '.code.toByte() }) },
+        ) { host ->
+            assertNull(UpdateCheck.fetch(host + latestPath, redirects = standIns(host)), "oversized body after redirect refused")
+        }
+
+        // Non-positive timeout fails closed immediately without passing 0 (infinite timeout) to HttpURLConnection.
+        assertNull(UpdateCheck.fetch("http://127.0.0.1:1/x", timeoutMs = 0))
+        assertNull(UpdateCheck.fetch("http://127.0.0.1:1/x", timeoutMs = -10))
+
+        // Shared total timeout budget across hops: 2 hops of 300ms each exceed a 450ms budget.
+        serve(
+            route(latestPath) { w -> Thread.sleep(300); w.reply(302, ByteArray(0), "text/plain", listOf("Location" to taggedPath)) },
+            route(taggedPath) { w -> Thread.sleep(300); w.reply(302, ByteArray(0), "text/plain", listOf("Location" to assetPath)) },
+            route(assetPath) { w -> w.reply(200, json().toByteArray()) },
+        ) { host ->
+            assertNull(UpdateCheck.fetch(host + latestPath, timeoutMs = 450, redirects = standIns(host)), "total budget exceeded across hops")
         }
     }
 
@@ -820,7 +989,7 @@ class UpdateCheckTest {
         // The wording the check was specified with.
         assertEquals("KaizoCore 1.0.0-rc30 is out", UpdateCheck.promptTitle(m))
         assertEquals(
-            "You have 1.0.0-rc29. The new build is 120 MB from willowcreek.group. Update downloads it, checks it and " +
+            "You have 1.0.0-rc29. The new build is 120 MB from GitHub. Update downloads it, checks it and " +
                 "asks Android to install it over this one. Your saves, runs and settings stay.",
             UpdateCheck.promptBody("1.0.0-rc29", m),
         )
@@ -830,10 +999,10 @@ class UpdateCheckTest {
         assertEquals("Check for a new build once a day", UpdateCheck.TOGGLE_LABEL)
         assertEquals("Checking...", UpdateCheck.CHECKING)
         assertEquals("You have the newest build.", UpdateCheck.CURRENT)
-        assertEquals("Could not reach willowcreek.group. Try again later.", UpdateCheck.UNREACHABLE)
+        assertEquals("Could not reach GitHub. Try again later.", UpdateCheck.UNREACHABLE)
         assertEquals("No browser on this phone.", UpdateCheck.NO_BROWSER)
         assertEquals(
-            "It asks willowcreek.group for one small file that names the newest build, and sends nothing else: " +
+            "It asks GitHub for one small file that names the newest build, and sends nothing else: " +
                 "no account, no phone details, nothing about your games.",
             UpdateCheck.CARD_HINT,
         )

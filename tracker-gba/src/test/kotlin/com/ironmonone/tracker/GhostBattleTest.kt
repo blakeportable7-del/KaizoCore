@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,9 +19,6 @@ import kotlin.test.assertTrue
  * staged in RAM.
  */
 class GhostBattleTest {
-    private val frV10 = File("C:/Users/bepor/IronMonOne/.vendor/roms/firered-u-v10.gba")
-    private val frNatDex = File("C:/Users/bepor/IronMonOne/.vendor/roms/firered-natdex-121.gba")
-
     private class Mem(val rom: ByteArray) {
         val ram = HashMap<Long, Byte>()
         fun put8(a: Long, v: Int) { ram[a] = v.toByte() }
@@ -78,7 +74,7 @@ class GhostBattleTest {
 
     @Test
     fun `a Pokemon Tower ghost is the reference's stand-in and records nothing`() {
-        if (!frV10.exists()) { println("SKIP: FireRed v1.0 ROM missing"); return }
+        val frV10 = Dumps.rom("firered-u-v10.gba") ?: run { println("SKIP: FireRed v1.0 ROM missing"); return }
         val mem = Mem(frV10.readBytes())
         val m = GameMap.FIRERED_U_V10
         stage(mem, m, GHOST)
@@ -110,7 +106,7 @@ class GhostBattleTest {
 
     @Test
     fun `with the Silph Scope the same battle is an ordinary one`() {
-        if (!frV10.exists()) { println("SKIP: FireRed v1.0 ROM missing"); return }
+        val frV10 = Dumps.rom("firered-u-v10.gba") ?: run { println("SKIP: FireRed v1.0 ROM missing"); return }
         val mem = Mem(frV10.readBytes())
         val m = GameMap.FIRERED_U_V10
         stage(mem, m, GHOST or UNVEILED)
@@ -142,7 +138,7 @@ class GhostBattleTest {
 
     @Test
     fun `Nat Dex FireRed uses the extension's GhostId`() {
-        if (!frNatDex.exists()) { println("SKIP: Nat. Dex FireRed ROM missing"); return }
+        val frNatDex = Dumps.rom("firered-natdex-121.gba") ?: run { println("SKIP: Nat. Dex FireRed ROM missing"); return }
         val mem = Mem(frNatDex.readBytes())
         val m = GameMap.resolve(mem.reader())
         mem.put8(m.battlersCount, 2)

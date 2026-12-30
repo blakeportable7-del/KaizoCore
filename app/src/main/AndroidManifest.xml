@@ -7,11 +7,10 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- INTERNET is for the stream server the player starts by hand (an HTTP
          server on the phone that OBS on the same Wi-Fi reads), RetroAchievements
-         when the player signs in, and since 2026-09-29 two requests to
-         willowcreek.group: once a day the update check reads
-         /kaizocore/latest.json (UpdateCheck, a switch on INFO turns it off),
-         and after a crash a report goes to /api/kaizocore-crash only when the
-         player says so (CrashReport). Since 2026-10-05, Twitch chat commands
+         when the player signs in, the once-a-day update check reading latest.json
+         from this project's GitHub Releases (UpdateCheck, a switch on INFO turns
+         it off), and after a crash a report to willowcreek.group/api/kaizocore-crash
+         only when the player says so (CrashReport). Since 2026-10-05, Twitch chat commands
          (More > Stream, only after the player signs in to Twitch): id.twitch.tv
          for the sign-in, EventSub to read their channel's chat, and the Helix API
          to answer it as them. Nothing else goes out, and no ROM, save or file

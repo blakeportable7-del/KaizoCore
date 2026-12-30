@@ -1,5 +1,6 @@
 package com.ironmonone.app.stream
 
+import com.ironmonone.app.Dumps
 import com.ironmonone.app.Favorites
 
 import com.ironmonone.app.PrepStore
@@ -164,11 +165,9 @@ class StreamFavoritesSourceTest {
             File("src/main/kotlin/com/ironmonone/app/PcTracker.kt").readText())
     }
 
-    private val fireRed = File("C:/Users/bepor/IronMonOne/.vendor/roms/firered-u-v10.gba")
-
     @Test
     fun `a GBA game's picture read from its ROM file is the one the tracker reads from the running game`() {
-        if (!fireRed.isFile) { println("SKIP: FireRed v1.0 missing"); return }
+        val fireRed = Dumps.rom("firered-u-v10.gba") ?: run { println("SKIP: FireRed v1.0 missing"); return }
         val bytes = fireRed.readBytes()
         // The emulator's view of the cartridge, as the tracker's tests stand it in.
         val running = MemoryReader { address, length ->

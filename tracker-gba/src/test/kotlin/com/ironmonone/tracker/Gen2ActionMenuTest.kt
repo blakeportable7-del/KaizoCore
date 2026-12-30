@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -63,8 +62,7 @@ class Gen2ActionMenuTest {
     /** The cartridge itself: BattleMenuHeader, and the addresses its 2D menu code writes, in the player's own dump. */
     @Test
     fun `Crystal's cartridge holds that battle menu and those addresses`() {
-        val f = File("C:/Users/bepor/IronMonOne/.vendor/roms/crystal-u.gbc")
-        if (!f.exists()) { println("SKIP: crystal-u.gbc missing"); return }
+        val f = Dumps.rom("crystal-u.gbc") ?: run { println("SKIP: crystal-u.gbc missing"); return }
         val b = f.readBytes()
         fun has(p: IntArray, wild: Set<Int> = emptySet()) = (0..b.size - p.size).any { i ->
             p.indices.all { it in wild || (b[i + it].toInt() and 0xFF) == p[it] }

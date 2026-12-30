@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * The MaxDex engine: CyanSixFour's Nat. Dex randomizer 1.1.3 with Trip's changes ported from
  * MaxDex-Randomizer.jar (engine-maxdex/PINNED.txt). What the ported code reads off the MaxDex
  * ROM is checked on the patched test ROM when it is to hand (IRONMON_ROMS holding
- * firered-maxdex.gba, else Blake's vendor folder), and skipped otherwise, as FasterFireRedTest is.
+ * firered-maxdex.gba), and skipped otherwise, as FasterFireRedTest is.
  */
 public class MaxDexEngineTest {
 
@@ -46,8 +46,11 @@ public class MaxDexEngineTest {
 
     static File rom() {
         String dir = System.getenv("IRONMON_ROMS");
-        File f = new File(dir != null ? dir : "C:/Users/bepor/IronMonOne/.vendor/roms", "firered-maxdex.gba");
-        return f.isFile() ? f : null;
+        File f = (dir != null && !dir.trim().isEmpty()) ? new File(dir, "firered-maxdex.gba") : null;
+        if ((f == null || !f.isFile()) && "1".equals(System.getenv("IRONMON_REQUIRE_DUMPS"))) {
+            fail("IRONMON_REQUIRE_DUMPS: firered-maxdex.gba is not in IRONMON_ROMS (" + dir + ")");
+        }
+        return f != null && f.isFile() ? f : null;
     }
 
     static File presetFile() throws Exception {

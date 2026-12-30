@@ -17,12 +17,10 @@ import static org.junit.jupiter.api.Assertions.*;
 public class ZxEngineTest {
 
     private static final String VANILLA =
-        "C:\\PokemonIronmon\\EmeraldNatDex\\Tracker\\Ironmon-Tracker\\ironmon_tracker" +
-        "\\RandomizerSettings\\RSE Kaizo.rnqs";
+        "../app/src/main/assets/presets/RSE Kaizo.rnqs";
 
     private static final String NATDEX =
-        "C:\\PokemonIronmon\\EmeraldNatDex\\Tracker\\Ironmon-Tracker\\extensions\\natdex" +
-        "\\rnqs_files\\RSE NatDex v1.2 Kaizo.rnqs";
+        "../app/src/main/assets/presets/RSE NatDex v1.2 Kaizo.rnqs";
 
     @Test
     void engineIsTheVersionWePinned() {

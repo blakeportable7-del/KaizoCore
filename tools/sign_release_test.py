@@ -4,7 +4,7 @@
 
     python tools/sign_release_test.py
 
-Makes three keystores in a temp folder (one stands in for ~/.android/debug.keystore, one for Blake's release key, one for
+Makes three keystores in a temp folder (one stands in for ~/.android/debug.keystore, one for the release key, one for
 a stranger's), a minimal APK with aapt2, and signs it as a release is signed before the switch and after it. Everything is
 deleted at the end. No real key is used: the real pins in tools/release-certs.txt are only compared against, to show that
 the gate refuses an APK these keys signed.
@@ -23,7 +23,7 @@ import sign_release as sr  # noqa: E402
 import site_bump as sb  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
-SDK = os.environ.get('ANDROID_HOME') or 'C:/Users/bepor/Android/Sdk'
+SDK = rc.SDK
 MANIFEST = '''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.kcsigtest" android:versionCode="1" android:versionName="1">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
@@ -33,18 +33,32 @@ MANIFEST = '''<?xml version="1.0" encoding="utf-8"?>
 
 
 def keystore(path, alias, password, cn):
-    subprocess.run(['keytool', '-genkeypair', '-keystore', path, '-storetype', 'PKCS12', '-storepass', password, '-alias', alias,
+    if not rc.KEYTOOL:
+        raise RuntimeError('keytool not found: install JDK 21 and set JAVA_HOME')
+    subprocess.run([rc.KEYTOOL, '-genkeypair', '-keystore', path, '-storetype', 'PKCS12', '-storepass', password, '-alias', alias,
                     '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', 'CN=' + cn], check=True, capture_output=True)
     return rc.keystore_cert(path, alias, password)
 
 
 def minimal_apk(tmp):
+    if not rc.BUILD_TOOLS or not SDK:
+        raise RuntimeError('Android SDK or build-tools not found: set ANDROID_HOME or ANDROID_BUILD_TOOLS')
     manifest = os.path.join(tmp, 'AndroidManifest.xml')
     with open(manifest, 'w', encoding='utf-8') as f:
         f.write(MANIFEST)
     out = os.path.join(tmp, 'unsigned.apk')
     aapt2 = os.path.join(rc.BUILD_TOOLS, 'aapt2.exe' if os.name == 'nt' else 'aapt2')
-    android_jar = sorted(glob.glob(os.path.join(SDK, 'platforms', 'android-*', 'android.jar')))[-1]
+    if not os.path.isfile(aapt2):
+        raise RuntimeError('aapt2 not found at %s' % aapt2)
+    preferred_jar = os.path.join(SDK, 'platforms', 'android-34', 'android.jar')
+    if os.path.isfile(preferred_jar):
+        android_jar = preferred_jar
+    else:
+        jars = sorted(glob.glob(os.path.join(SDK, 'platforms', 'android-*', 'android.jar')),
+                      key=lambda p: rc._version_key(os.path.basename(os.path.dirname(p))))
+        if not jars:
+            raise RuntimeError('no platforms/android-*/android.jar found under %s' % SDK)
+        android_jar = jars[-1]
     subprocess.run([aapt2, 'link', '-o', out, '--manifest', manifest, '-I', android_jar], check=True, capture_output=True)
     return out
 
@@ -81,7 +95,7 @@ def main():
 
         # Before the switch: the debug key alone, as Gradle signs a release today.
         today = p('today.apk')
-        subprocess.run(['java', '-jar', rc.APKSIGNER_JAR, 'sign'] + sr.debug_signer(debug_ks) + ['--out', today, unsigned],
+        subprocess.run([rc.JAVA, '-jar', rc.APKSIGNER_JAR, 'sign'] + sr.debug_signer(debug_ks) + ['--out', today, unsigned],
                        check=True, capture_output=True)
         s = rc.read_signing(today)
         expect('today: Android 8 and 9 both read the debug key', s['android8']['signers'] == [OLD] and s['android9']['signers'] == [OLD], s)
@@ -132,7 +146,7 @@ def main():
 
         # What must not pass.
         stranger = p('stranger.apk')
-        subprocess.run(['java', '-jar', rc.APKSIGNER_JAR, 'sign', '--ks', stranger_ks, '--ks-key-alias', 'kaizocore', '--ks-pass', 'stdin',
+        subprocess.run([rc.JAVA, '-jar', rc.APKSIGNER_JAR, 'sign', '--ks', stranger_ks, '--ks-key-alias', 'kaizocore', '--ks-pass', 'stdin',
                         '--out', stranger, unsigned], input=pw + '\n', text=True, check=True, capture_output=True)
         s = rc.read_signing(stranger)
         expect('a stranger\'s key alone, nothing pinned', rc.signing_problem(s, OLD, None) is not None)
@@ -142,17 +156,17 @@ def main():
         expect('sign with a wrong password', refused(lambda: sr.sign(unsigned, p('s3.apk'), certs, lineage, debug_ks, release_ks, 'kaizocore', pw + 'x'))
                and not os.path.exists(p('s3.apk')))
         other_lineage = p('stranger.lineage')
-        subprocess.run(['java', '-jar', rc.APKSIGNER_JAR, 'rotate', '--out', other_lineage, '--old-signer'] + sr.debug_signer(debug_ks) +
+        subprocess.run([rc.JAVA, '-jar', rc.APKSIGNER_JAR, 'rotate', '--out', other_lineage, '--old-signer'] + sr.debug_signer(debug_ks) +
                        ['--new-signer', '--ks', stranger_ks, '--ks-key-alias', 'kaizocore', '--ks-pass', 'stdin'], input=pw + '\n', text=True,
                        check=True, capture_output=True)
         expect('sign with a lineage to another key', refused(lambda: sr.sign(unsigned, p('s4.apk'), certs, other_lineage, debug_ks, stranger_ks, 'kaizocore', pw)))
         rot_x = p('rotated-stranger.apk')
-        subprocess.run(['java', '-jar', rc.APKSIGNER_JAR, 'sign'] + sr.debug_signer(debug_ks) + ['--next-signer', '--ks', stranger_ks,
+        subprocess.run([rc.JAVA, '-jar', rc.APKSIGNER_JAR, 'sign'] + sr.debug_signer(debug_ks) + ['--next-signer', '--ks', stranger_ks,
                        '--ks-key-alias', 'kaizocore', '--ks-pass', 'stdin', '--lineage', other_lineage, '--rotation-min-sdk-version', '28',
                        '--out', rot_x, unsigned], input=pw + '\n', text=True, check=True, capture_output=True)
         expect('a rotation from the debug key to a stranger\'s', rc.signing_problem(rc.read_signing(rot_x), OLD, NEW) is not None)
         v31 = p('rotated-v31.apk')
-        subprocess.run(['java', '-jar', rc.APKSIGNER_JAR, 'sign'] + sr.debug_signer(debug_ks) + ['--next-signer', '--ks', release_ks,
+        subprocess.run([rc.JAVA, '-jar', rc.APKSIGNER_JAR, 'sign'] + sr.debug_signer(debug_ks) + ['--next-signer', '--ks', release_ks,
                        '--ks-key-alias', 'kaizocore', '--ks-pass', 'stdin', '--lineage', lineage, '--out', v31, unsigned],
                        input=pw + '\n', text=True, check=True, capture_output=True)
         expect('the release key for Android 13 and later only (no --rotation-min-sdk-version 28)',

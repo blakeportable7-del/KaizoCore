@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -12,9 +11,7 @@ import kotlin.test.assertTrue
  * so a table read in its stored order fails here: FireRed stores Bulbasaur, Charmander, Squirtle.
  */
 class StarterBallsTest {
-    private val roms = File("C:/Users/bepor/IronMonOne/.vendor/roms")
-
-    private fun bytesOf(name: String): ByteArray? = File(roms, name).takeIf { it.exists() }?.readBytes()
+    private fun bytesOf(name: String): ByteArray? = Dumps.rom(name)?.readBytes()
 
     private fun tracker(bytes: ByteArray): GbaTracker {
         val mem = MemoryReader { address, length ->

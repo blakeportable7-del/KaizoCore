@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
  * MaxDex 1.0 is randomized by its own engine (engine-maxdex), chosen by the game's kind, and the engine never
  * touches a ROM that is not the pinned build: Trip's detection takes any FireRed 1.1 and would write MaxDex's
  * addresses into it. The run itself is checked on the patched test ROM when it is to hand (IRONMON_ROMS holding
- * firered-maxdex.gba, else Blake's vendor folder).
+ * firered-maxdex.gba).
  */
 class MaxDexEngineTest {
 
@@ -26,8 +26,7 @@ class MaxDexEngineTest {
         "AAADhgAAAGhXUklrRWpMOEFQOEFBZ0dSQUFLZUJoc0VDUUVBRkFBeUNRQXVFZ0FBQy84QUJSQXc1QVRrQW9aSUNUSUdCQUl5QUFV" +
             "WUVFWnBjbVVnVW1Wa0lDaFZLU0F4TGpINTlIbmVJNnp2VGc9PQ==")
 
-    private fun rom(name: String): File? =
-        File(System.getenv("IRONMON_ROMS") ?: "C:/Users/bepor/IronMonOne/.vendor/roms", name).takeIf { it.isFile }
+    private fun rom(name: String): File? = Dumps.rom(name)
 
     @Test
     fun `the engine follows the kind`() {

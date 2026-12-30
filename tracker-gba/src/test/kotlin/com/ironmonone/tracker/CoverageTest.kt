@@ -1,6 +1,5 @@
 package com.ironmonone.tracker
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -16,11 +15,6 @@ import kotlin.test.assertTrue
  */
 class CoverageTest {
 
-    private val cleanRom = File(
-        "C:\\Users\\bepor\\IronMonOne\\.vendor\\clean-emerald" +
-            "\\Pokemon - Emerald Version (USA, Europe).gba"
-    )
-
     private fun romReader(rom: ByteArray) = MemoryReader { address, length ->
         val off = (address - 0x08000000L).toInt()
         if (address >= 0x08000000L && off >= 0 && off + length <= rom.size)
@@ -29,7 +23,7 @@ class CoverageTest {
     }
 
     private fun tracker(): GbaTracker? {
-        if (!cleanRom.exists()) return null
+        val cleanRom = Dumps.rom("emerald-u.gba") ?: return null
         return GbaTracker(romReader(cleanRom.readBytes()))
     }
 
@@ -102,8 +96,9 @@ class CoverageTest {
     @Test
     fun `on the Nat Dex expansion the info screen and coverage take its chart`() {
         // rc33 audit P1 #70. Vanilla Emerald's table under a map flagged as the expansion: only the chart differs.
-        val t = tracker() ?: run { println("SKIP: clean dump missing"); return }
-        val nd = GbaTracker(romReader(cleanRom.readBytes()), t.map.copy(expandedSpeciesIds = true))
+        val bytes = Dumps.rom("emerald-u.gba")?.readBytes() ?: run { println("SKIP: clean dump missing"); return }
+        val t = GbaTracker(romReader(bytes))
+        val nd = GbaTracker(romReader(bytes), t.map.copy(expandedSpeciesIds = true))
         val skarmory = 227
         val dragonite = 149
         val ghost = 7

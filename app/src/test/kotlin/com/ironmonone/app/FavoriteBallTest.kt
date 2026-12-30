@@ -152,10 +152,8 @@ class FavoriteBallTest {
 
     // ------------------------------------------------------------- the whole way, on the real FireRed
 
-    private val fireRed = File("C:/Users/bepor/IronMonOne/.vendor/roms/firered-u-v10.gba")
-
     private fun tracker(): GbaTracker? {
-        if (!fireRed.exists()) return null
+        val fireRed = Dumps.rom("firered-u-v10.gba") ?: return null
         val bytes = fireRed.readBytes()
         val mem = MemoryReader { address, length ->
             val off = (address - 0x08000000L).toInt()
